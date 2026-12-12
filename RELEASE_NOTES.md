@@ -9,5 +9,8 @@ Initial public release of Line Actions.
 - English and Chinese interfaces with automatic system-language detection.
 - Command palette commands for settings and the current-line toolbar.
 - About tab with version, GitHub, and author information.
+- Demo GIF and screenshots included in the repository `screenshot/` folder.
+
+See the README for the embedded demo GIF and screenshots.
 
 This release is for desktop Obsidian.

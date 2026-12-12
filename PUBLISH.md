@@ -73,15 +73,22 @@
     - `LICENSE`
     - `.gitignore`
     - `src/`
+    - `screenshot/`（README 中引用的演示 GIF 和截图）
     - 其他发布材料
-11. 在左下角 Summary 填：
+11. 确认 `screenshot/` 目录里有这三个文件：
+    - `line-actions.gif`
+    - `line-actions_1.jpg`
+    - `line-actions_2.jpg`
+
+   这些图片不需要作为 Release 附件上传；只要提交进仓库，README 就能正常显示。
+12. 在左下角 Summary 填：
 
    ```text
    Prepare Line Actions 0.2.0 release
    ```
 
-12. 点击 `Commit to main`。
-13. 点击 `Push origin`。
+13. 点击 `Commit to main`。
+14. 点击 `Push origin`。
 
 ## 4. 创建 GitHub Release
 

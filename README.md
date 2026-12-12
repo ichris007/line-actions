@@ -2,6 +2,24 @@
 
 Line Actions is an Obsidian plugin that reveals a small action marker at the start of the current line. Click the marker to open a horizontal toolbar for formatting, editing, inserting content, and running Obsidian commands.
 
+## Demo
+
+![Line Actions demo](./screenshot/line-actions.gif)
+
+The GIF shows the line-start marker, the first-level category toolbar, and a second-level command menu.
+
+## Screenshots
+
+First-level toolbar:
+
+![Line Actions first-level toolbar](./screenshot/line-actions_1.jpg)
+
+Format submenu:
+
+![Line Actions format submenu](./screenshot/line-actions_2.jpg)
+
+The red arrows in the screenshots point to the line-start marker.
+
 ## Features
 
 - Shows a line-start marker that reflects the current line type: text, heading, quote, list, task, code, table, callout, and more.
