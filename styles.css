@@ -1,0 +1,815 @@
+.line-actions-gutter .cm-gutterElement {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  padding: 0 2px;
+}
+
+.line-actions-button {
+  display: inline-block;
+  font-family: var(--font-monospace);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--text-muted);
+  background-color: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 5px;
+  padding: 1px 3px;
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.line-actions-button-accent {
+  color: var(--text-accent);
+}
+
+.line-actions-gutter .cm-gutterElement:hover .line-actions-button {
+  color: var(--text-normal);
+  background-color: var(--background-modifier-hover);
+}
+
+.line-actions-gutter .cm-gutterElement:hover .line-actions-button-accent {
+  color: var(--text-accent-hover, var(--text-accent));
+}
+
+.line-actions-toolbar {
+  position: fixed;
+  z-index: var(--layer-popover, 1000);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  width: max-content;
+  max-width: min(560px, calc(100vw - 24px));
+  padding: 4px 6px;
+  background-color: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  box-shadow: 0 4px 18px var(--background-modifier-box-shadow);
+}
+
+.line-actions-toolbar-item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 5px;
+  background-color: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.line-actions-toolbar-item svg {
+  width: 16px;
+  height: 16px;
+}
+
+.line-actions-toolbar-item:hover,
+.line-actions-toolbar-item:focus-visible {
+  background-color: var(--background-modifier-hover);
+  color: var(--text-normal);
+  outline: none;
+}
+
+.line-actions-toolbar-category {
+  font-family: var(--font-ui);
+  font-size: 12px;
+  color: var(--text-normal);
+  height: 28px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 5px;
+  background-color: transparent;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.line-actions-toolbar-category:hover,
+.line-actions-toolbar-category:focus-visible {
+  background-color: var(--background-modifier-hover);
+  color: var(--text-accent, var(--text-normal));
+  outline: none;
+}
+
+.line-actions-toolbar-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-right: 1px solid var(--background-modifier-border);
+  border-radius: 5px 0 0 5px;
+  margin-right: 2px;
+  background-color: transparent;
+  color: var(--text-muted);
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.line-actions-toolbar-back:hover,
+.line-actions-toolbar-back:focus-visible {
+  background-color: var(--background-modifier-hover);
+  color: var(--text-normal);
+  outline: none;
+}
+
+/* 工具条末尾的设置按钮：与分类区之间加一道分隔线 */
+.line-actions-toolbar-settings {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0 0 0 2px;
+  margin-left: 10px;
+  border: none;
+  border-left: 1px solid var(--background-modifier-border);
+  border-radius: 0 5px 5px 0;
+  background-color: transparent;
+  color: var(--text-faint);
+  cursor: pointer;
+}
+
+/* 向左扩展透明命中区：鼠标从分类滑向设置时更早进入，及时取消二级展开 */
+.line-actions-toolbar-settings::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -10px;
+  width: 10px;
+}
+
+.line-actions-toolbar-settings svg {
+  width: 16px;
+  height: 16px;
+}
+
+.line-actions-toolbar-settings:hover,
+.line-actions-toolbar-settings:focus-visible {
+  background-color: var(--background-modifier-hover);
+  color: var(--text-normal);
+  outline: none;
+}
+
+/* ── 设置面板：顶部标签栏 + 卡片分组（对齐 TaskFlow 风格） ── */
+.line-actions-settings {
+  width: 100%;
+  flex: 1 1 auto;
+  align-self: stretch;
+  min-width: 0;
+}
+
+/* 顶部图标标签栏 */
+.la-settings-nav {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  margin: 0 0 20px;
+  padding: 0 4px;
+  border-bottom: 2px solid var(--background-modifier-border);
+}
+
+.la-settings-nav-item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 14px;
+  margin-bottom: -2px;
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: var(--font-ui-medium);
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.la-settings-nav-item:hover {
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-normal);
+}
+
+.la-settings-nav-item.is-active {
+  color: var(--text-normal);
+  border-bottom-color: var(--interactive-accent, var(--text-accent));
+}
+
+.la-settings-nav-icon {
+  display: inline-flex;
+  align-items: center;
+}
+
+.la-settings-nav-icon .svg-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.la-settings-nav-label {
+  white-space: nowrap;
+}
+
+.la-settings-nav-item.is-active .la-settings-nav-label {
+  font-weight: 600;
+}
+
+/* 分组卡片 */
+.la-settings-card {
+  background-color: var(--background-secondary);
+  border-radius: 10px;
+  padding: 18px 20px;
+  margin-bottom: 16px;
+}
+
+.la-settings-card-caption {
+  margin-bottom: 4px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.la-settings-card-note {
+  margin-bottom: 8px;
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+  line-height: 1.5;
+}
+
+/* 命令分类卡片：通栏标题条（折叠） */
+.la-group-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: calc(100% + 40px);
+  min-height: 44px;
+  /* 负 margin 抵消卡片内边距，让标题条左右通栏、贴在卡片顶部 */
+  margin: -18px -20px 12px;
+  padding: 0 20px;
+  background-color: var(--background-modifier-hover);
+  border: none;
+  border-bottom: 1px solid var(--background-modifier-border);
+  border-radius: 10px 10px 0 0;
+  box-shadow: none;
+  color: var(--text-normal);
+  font-family: inherit;
+  font-size: var(--font-ui-medium);
+  line-height: 1;
+  text-align: left;
+  cursor: pointer;
+}
+
+.la-group-header:hover {
+  background-color: var(--background-modifier-hover);
+  box-shadow: none;
+  color: var(--text-normal);
+}
+
+.la-group-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  color: var(--text-faint);
+}
+
+.la-group-chevron .svg-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.la-group-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.la-group-count {
+  flex-shrink: 0;
+  padding: 2px 10px;
+  background-color: var(--background-primary);
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  font-weight: 500;
+}
+
+.la-group-content.is-collapsed {
+  display: none;
+}
+
+.la-group-content > .la-settings-rows > .la-settings-row:first-child {
+  padding-top: 4px;
+}
+
+/* 行：左说明 / 右控件 */
+.la-settings-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 0;
+}
+
+.la-settings-rows > .la-settings-row:first-child {
+  padding-top: 6px;
+}
+
+.la-settings-rows > .la-settings-row:last-child {
+  padding-bottom: 2px;
+}
+
+.la-settings-row-main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.la-settings-row-title {
+  color: var(--text-normal);
+  font-size: var(--font-ui-medium);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.la-settings-row-desc {
+  margin-top: 3px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.la-settings-row-control {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 90px;
+}
+
+/* 中和内嵌原生 Setting 的默认边框/内边距，使其干净地落在右侧控件区 */
+.la-settings-row-control .setting-item {
+  border: none;
+  padding: 0;
+  margin: 0;
+  min-height: 0;
+  background: transparent;
+}
+
+.la-settings-row-control .setting-item-info {
+  display: none;
+}
+
+.la-settings-row-control .setting-item-control {
+  justify-content: flex-end;
+  padding: 0;
+  min-width: 0;
+}
+
+/* ── 命令管理：小图标按钮 / 新建 / Modal ── */
+.la-group-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.la-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: 5px;
+  background-color: transparent;
+  color: var(--text-faint);
+  cursor: pointer;
+}
+
+.la-icon-btn .svg-icon {
+  width: 15px;
+  height: 15px;
+}
+
+.la-icon-btn:hover {
+  background-color: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.la-cmd-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.la-settings-addcat {
+  margin-bottom: 16px;
+}
+
+.la-settings-add-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px dashed var(--background-modifier-border);
+  border-radius: 8px;
+  background-color: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: var(--font-ui-smaller);
+  cursor: pointer;
+}
+
+.la-settings-add-btn .svg-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.la-settings-add-btn:hover {
+  border-color: var(--interactive-accent, var(--text-accent));
+  color: var(--text-normal);
+}
+
+.la-addcmd {
+  margin-top: 8px;
+  width: 100%;
+}
+
+.la-settings-empty {
+  padding: 24px 12px;
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+  text-align: center;
+}
+
+.la-settings-empty-inline {
+  padding: 8px 0;
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+}
+
+/* Modal 表单 */
+.la-modal-desc {
+  margin-bottom: 20px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-medium);
+  line-height: 1.6;
+}
+
+.la-icon-preview {
+  display: flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 2px 0 8px;
+  color: var(--text-muted);
+}
+
+.la-icon-preview .svg-icon {
+  width: 20px;
+  height: 20px;
+}
+
+.la-modal-value-host {
+  margin-top: 4px;
+}
+
+.la-modal-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 24px;
+}
+
+.la-modal-foot button {
+  min-height: 32px;
+  padding: 0 16px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background-color: var(--background-secondary);
+  color: var(--text-normal);
+  font-family: inherit;
+  font-size: var(--font-ui-smaller);
+  cursor: pointer;
+}
+
+.la-modal-foot button:hover {
+  background-color: var(--background-modifier-hover);
+}
+
+.la-modal-foot .la-modal-primary {
+  border-color: var(--interactive-accent, var(--text-accent));
+  background-color: var(--interactive-accent, var(--text-accent));
+  color: var(--text-on-accent, var(--background-primary));
+}
+
+.la-modal-foot .la-modal-danger {
+  border-color: var(--text-error, var(--text-accent));
+  color: var(--text-error, var(--text-accent));
+}
+
+/* ── 图标选择按钮（命令弹窗内） ── */
+.la-icon-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+}
+
+.la-icon-pick-preview {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  color: var(--text-normal);
+}
+
+.la-icon-pick-preview .svg-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.la-icon-pick-name {
+  color: var(--text-muted);
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+}
+
+.la-icon-pick-edit {
+  padding: 2px 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 5px;
+  color: var(--text-accent, var(--text-normal));
+  font-size: var(--font-ui-smaller);
+}
+
+/* ── 弹出选择面板（图标 / Obsidian 命令），带搜索 ── */
+.la-picker-modal .setting-item {
+  border: none;
+  padding: 0 0 12px;
+}
+
+.la-icon-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(36px, 1fr));
+  grid-auto-rows: 36px;
+  align-content: start;
+  gap: 4px;
+  /* 固定高度：筛选结果变化时面板尺寸不变，避免窗口跳动 */
+  height: 46vh;
+  min-height: 240px;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  padding: 4px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+}
+
+.la-icon-cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background-color: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.la-icon-cell .svg-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.la-icon-cell:hover {
+  background-color: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.la-icon-cell.is-selected {
+  border-color: var(--interactive-accent, var(--text-accent));
+  background-color: var(--background-modifier-hover);
+  color: var(--text-accent, var(--text-normal));
+}
+
+.la-command-list {
+  display: flex;
+  flex-direction: column;
+  align-content: start;
+  gap: 2px;
+  /* 固定高度：筛选时面板尺寸不变 */
+  height: 50vh;
+  min-height: 260px;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  padding: 4px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+}
+
+.la-command-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 7px 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background-color: transparent;
+  color: var(--text-normal);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.la-command-row:hover {
+  background-color: var(--background-modifier-hover);
+}
+
+.la-command-row.is-selected {
+  border-color: var(--interactive-accent, var(--text-accent));
+  background-color: var(--background-modifier-hover);
+}
+
+.la-command-row-name {
+  font-size: var(--font-ui-medium);
+  line-height: 1.3;
+}
+
+.la-command-row-id {
+  color: var(--text-faint);
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+  overflow-wrap: anywhere;
+}
+
+.la-picker-empty {
+  padding: 24px 12px;
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+  text-align: center;
+}
+
+/* ── 多行文本 / 代码输入 ── */
+.la-modal-value-host .setting-item {
+  align-items: flex-start;
+}
+
+.la-modal-value-host .setting-item-control {
+  flex: 1 1 auto;
+}
+
+.la-modal-value-host textarea {
+  width: 100%;
+  min-width: 0;
+  resize: vertical;
+  font-size: var(--font-ui-smaller);
+  line-height: 1.5;
+}
+
+.la-modal-value-host textarea.la-code-input {
+  font-family: var(--font-monospace);
+  tab-size: 2;
+}
+
+/* ── 设置面板：关于页（参考 TaskFlow 的三卡片结构） ── */
+.la-about-hero {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.la-about-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background-color: var(--interactive-accent, var(--text-accent));
+  color: var(--text-on-accent);
+}
+
+.la-about-mark .svg-icon {
+  width: 22px;
+  height: 22px;
+}
+
+.la-about-hero-text {
+  min-width: 0;
+}
+
+.la-about-title {
+  color: var(--text-normal);
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+.la-about-subtitle {
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.la-about-text {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  line-height: 1.7;
+}
+
+.la-about-text + .la-about-text {
+  margin-top: 8px;
+}
+
+.la-about-version {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background-color: var(--background-modifier-hover);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  white-space: nowrap;
+}
+
+.la-about-bullet {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 6px 0;
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  line-height: 1.6;
+}
+
+.la-about-bullet-dot {
+  flex-shrink: 0;
+  color: var(--text-accent);
+}
+
+.la-about-bullet-text {
+  min-width: 0;
+}
+
+.la-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 14px;
+  border-radius: 6px;
+  background-color: var(--interactive-accent, var(--text-accent));
+  color: var(--text-on-accent);
+  font-size: var(--font-ui-small);
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.la-link-btn:hover {
+  background-color: var(--interactive-accent-hover, var(--interactive-accent, var(--text-accent)));
+  color: var(--text-on-accent);
+  text-decoration: none;
+}
+
+.la-link-btn-icon {
+  display: inline-flex;
+  align-items: center;
+}
+
+.la-link-btn-icon .svg-icon {
+  width: 14px;
+  height: 14px;
+}

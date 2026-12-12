@@ -1,0 +1,7 @@
+{
+  "id": "line-actions",
+  "name": "Line Actions",
+  "author": "Lifein",
+  "description": "Hover a line to reveal a compact gutter toolbar for formatting, editing, inserting, and running Obsidian commands.",
+  "repo": "ichris007/obsidian-line-actions"
+}

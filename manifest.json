@@ -1,0 +1,10 @@
+{
+  "id": "line-actions",
+  "name": "Line Actions",
+  "version": "0.2.0",
+  "minAppVersion": "1.4.0",
+  "description": "Hover a line to reveal a compact gutter toolbar for formatting, editing, inserting, and running Obsidian commands.",
+  "author": "Lifein",
+  "authorUrl": "https://github.com/ichris007",
+  "isDesktopOnly": true
+}

@@ -1,0 +1,19 @@
+{
+  "name": "line-actions",
+  "version": "0.2.0",
+  "description": "Obsidian plugin: hover a line to reveal quick line actions in a gutter button.",
+  "main": "main.js",
+  "type": "module",
+  "scripts": {
+    "dev": "node esbuild.config.mjs",
+    "build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production"
+  },
+  "devDependencies": {
+    "@codemirror/state": "6.5.0",
+    "@codemirror/view": "6.38.6",
+    "@types/node": "^22.15.17",
+    "esbuild": "0.25.5",
+    "obsidian": "1.12.3",
+    "typescript": "^5.8.3"
+  }
+}
