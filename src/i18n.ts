@@ -14,7 +14,7 @@ export function detectSystemLocale(): ResolvedLocale {
     /* no navigator */
   }
   try {
-    const g = globalThis as { moment?: () => { locale?: () => string } };
+    const g = window as unknown as { moment?: () => { locale?: () => string } };
     const l = g.moment?.()?.locale?.();
     if (l) candidates.push(l);
   } catch {
@@ -373,7 +373,7 @@ export function t(key: I18nKey, ...args: unknown[]): string {
   if (typeof entry === "function") {
     return (entry as (...a: unknown[]) => string)(...args);
   }
-  return entry as string;
+  return entry;
 }
 
 /** 命令类型标签（当前语言） */

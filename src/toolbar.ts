@@ -1,5 +1,5 @@
 import type { EditorView } from "@codemirror/view";
-import { Notice, setIcon, setTooltip, type IconName } from "obsidian";
+import { Notice, setIcon } from "obsidian";
 import type LineActionsPlugin from "./main";
 import { executeCommand } from "./actions";
 import { t, resolveCommandTitle, resolveCategoryLabel } from "./i18n";
@@ -102,7 +102,7 @@ export function openToolbar(
     return;
   }
 
-  const toolbar = document.createElement("div");
+  const toolbar = activeDocument.createElement("div");
   toolbar.className = "line-actions-toolbar";
   toolbar.setAttribute("role", "toolbar");
   toolbar.setAttribute("aria-label", t("toolbarAria"));
@@ -129,13 +129,12 @@ export function openToolbar(
   };
 
   const makeActionButton = (action: CustomCommand): HTMLButtonElement => {
-    const button = document.createElement("button");
+    const button = activeDocument.createElement("button");
     button.className = "line-actions-toolbar-item";
     button.type = "button";
     const title = resolveCommandTitle(action.id, action.title);
     button.setAttribute("aria-label", title);
-    setIcon(button, action.icon as IconName);
-    setTooltip(button, title);
+    setIcon(button, action.icon);
     button.addEventListener("click", (clickEvent) => {
       clickEvent.preventDefault();
       clickEvent.stopPropagation();
@@ -148,12 +147,11 @@ export function openToolbar(
 
   /** 设置按钮：一级、二级菜单末尾都显示，鼠标进入时取消任何待展开计时，避免"路过"被二级菜单打断 */
   const makeSettingsButton = (): HTMLButtonElement => {
-    const button = document.createElement("button");
+    const button = activeDocument.createElement("button");
     button.className = "line-actions-toolbar-settings";
     button.type = "button";
     button.setAttribute("aria-label", t("settingsAria"));
-    setIcon(button, "settings" as IconName);
-    setTooltip(button, t("settingsTip"));
+    setIcon(button, "settings");
     button.addEventListener("mouseenter", () => {
       if (submenuHoverTimer !== null) {
         window.clearTimeout(submenuHoverTimer);
@@ -188,7 +186,7 @@ export function openToolbar(
     buttons = [];
     groups.forEach((group) => {
       const label = resolveCategoryLabel(group.category.id, group.category.label);
-      const button = document.createElement("button");
+      const button = activeDocument.createElement("button");
       button.className = "line-actions-toolbar-category";
       button.type = "button";
       button.textContent = label;
@@ -262,12 +260,12 @@ export function openToolbar(
     toolbar.empty();
     buttons = [];
 
-    const back = document.createElement("button");
+    const back = activeDocument.createElement("button");
     back.className = "line-actions-toolbar-back";
     back.type = "button";
     back.textContent = "‹";
     back.setAttribute("aria-label", t("backAria"));
-    setTooltip(back, t("backTip"));
+    back.setAttribute("aria-label", t("backTip"));
     back.addEventListener("click", (clickEvent) => {
       clickEvent.preventDefault();
       clickEvent.stopPropagation();
@@ -376,7 +374,7 @@ export function openToolbar(
   const onMarkerLeave = (): void => scheduleHoverClose(hoverLeaveDelay());
 
   // 延迟绑定，避免本次事件触发时立刻把浮层关掉
-  setTimeout(() => {
+  window.setTimeout(() => {
     document.addEventListener("mousedown", onDocMouseDown, true);
     document.addEventListener("keydown", onKeyDown, true);
     window.addEventListener("resize", onResize);

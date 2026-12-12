@@ -29,7 +29,7 @@ class LabelMarker extends GutterMarker {
   }
 
   toDOM(): Node {
-    const element = document.createElement("span");
+    const element = activeDocument.createElement("span");
     element.className = this.accent
       ? "line-actions-button line-actions-button-accent"
       : "line-actions-button";

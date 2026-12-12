@@ -10,7 +10,6 @@ import {
   setIcon,
   type Command,
   type Editor,
-  type IconName,
 } from "obsidian";
 import { createLineActionsExtension } from "./gutter";
 import { closeToolbar, openToolbar } from "./toolbar";
@@ -30,7 +29,6 @@ import {
   HOVER_EXPAND_DELAY_MAX,
   HOVER_EXPAND_DELAY_MIN,
   migrateSettings,
-  type CommandCategory,
   type CommandType,
   type CustomCommand,
   type LineActionsSettings,
@@ -68,13 +66,13 @@ export default class LineActionsPlugin extends Plugin {
     const openSettings = this.addCommand({
       id: "open-settings",
       name: t("paletteOpenSettings"),
-      icon: "settings" as IconName,
+      icon: "settings",
       callback: () => this.openSettings(),
     });
     const openToolbarCommand = this.addCommand({
       id: "open-current-line-toolbar",
       name: t("paletteOpenToolbar"),
-      icon: "list" as IconName,
+      icon: "list",
       editorCheckCallback: (checking, editor, ctx) => {
         if (!(ctx instanceof MarkdownView)) return false;
         const target = this.getToolbarTarget(editor, ctx);
@@ -508,7 +506,7 @@ class LineActionsSettingTab extends PluginSettingTab {
       cls: "la-icon-btn",
       attr: { type: "button", title, "aria-label": title },
     });
-    setIcon(btn, icon as IconName);
+    setIcon(btn, icon);
     btn.addEventListener("click", onClick);
     return btn;
   }
@@ -524,7 +522,7 @@ class LineActionsSettingTab extends PluginSettingTab {
 
       const hero = card.createDiv({ cls: "la-about-hero" });
       const mark = hero.createDiv({ cls: "la-about-mark" });
-      setIcon(mark, "list" as IconName);
+      setIcon(mark, "list");
       const heroText = hero.createDiv({ cls: "la-about-hero-text" });
       heroText.createDiv({ cls: "la-about-title", text: this.plugin.manifest.name });
       heroText.createDiv({ cls: "la-about-subtitle", text: t("aboutSlogan") });
@@ -595,7 +593,7 @@ class LineActionsSettingTab extends PluginSettingTab {
       cls: "la-link-btn",
       attr: { href, target: "_blank", rel: "noopener noreferrer" },
     });
-    setIcon(btn.createSpan({ cls: "la-link-btn-icon" }), icon as IconName);
+    setIcon(btn.createSpan({ cls: "la-link-btn-icon" }), icon);
     btn.createSpan({ cls: "la-link-btn-label", text: label });
     btn.addEventListener("click", (event) => {
       event.preventDefault();
@@ -671,7 +669,7 @@ class IconPickerModal extends Modal {
         cls: id === this.current ? "la-icon-cell is-selected" : "la-icon-cell",
         attr: { type: "button", title: id, "aria-label": id },
       });
-      setIcon(btn.createSpan(), id as IconName);
+      setIcon(btn.createSpan(), id);
       btn.addEventListener("click", () => {
         this.onPick(id);
         this.close();
@@ -851,7 +849,7 @@ class CommandModal extends Modal {
     iconSetting.addButton((button) => {
       const wrap = button.buttonEl.createDiv({ cls: "la-icon-pick" });
       iconPreview = wrap.createSpan({ cls: "la-icon-pick-preview" });
-      setIcon(iconPreview.createSpan(), this.draft.icon as IconName);
+      setIcon(iconPreview.createSpan(), this.draft.icon);
       wrap.createSpan({ cls: "la-icon-pick-name", text: this.draft.icon });
       wrap.createSpan({ cls: "la-icon-pick-edit", text: t("iconPickChoose") });
       button.setTooltip(t("iconPickTip"));
@@ -859,7 +857,7 @@ class CommandModal extends Modal {
         new IconPickerModal(this.app, this.draft.icon, (icon) => {
           this.draft.icon = icon;
           iconPreview.empty();
-          setIcon(iconPreview.createSpan(), icon as IconName);
+          setIcon(iconPreview.createSpan(), icon);
           const nameEl = wrap.querySelector(".la-icon-pick-name");
           if (nameEl) nameEl.textContent = icon;
         }).open();

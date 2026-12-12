@@ -1,16 +1,11 @@
-## Line Actions 0.2.0
+## Line Actions 0.2.1
 
-Initial public release of Line Actions.
+Fixes for community plugin review feedback.
 
-- Line-start markers for common Markdown line types.
-- Horizontal toolbar for formatting, editing, inserting, and running Obsidian commands.
-- Custom categories and commands with icon and command pickers.
-- Configurable trigger modes, toolbar position, hover delay, and language.
-- English and Chinese interfaces with automatic system-language detection.
-- Command palette commands for settings and the current-line toolbar.
-- About tab with version, GitHub, and author information.
-- Demo GIF and screenshots included in the repository `screenshot/` folder.
-
-See the README for the embedded demo GIF and screenshots.
+- Shortened the plugin description to comply with community directory requirements.
+- Replaced direct inline style assignments with a stylesheet class.
+- Removed API usage that was newer than the declared minimum app version.
+- Reduced unnecessary type assertions and improved popout-window compatibility.
+- Kept the line-start marker toolbar, custom commands, language switching, and About tab unchanged.
 
 This release is for desktop Obsidian.

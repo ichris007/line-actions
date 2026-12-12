@@ -1,7 +1,7 @@
 {
   "name": "line-actions",
-  "version": "0.2.0",
-  "description": "Obsidian plugin: hover a line to reveal quick line actions in a gutter button.",
+  "version": "0.2.1",
+  "description": "Hover a line to reveal quick line actions in a gutter button.",
   "main": "main.js",
   "type": "module",
   "scripts": {

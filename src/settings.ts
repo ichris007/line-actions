@@ -182,7 +182,7 @@ export function makeDefaultCategories(): CommandCategory[] {
       id: m.id,
       title: m.title,
       icon: m.icon,
-      type: "builtin" as CommandType,
+      type: "builtin",
       value: m.id,
       enabled: m.defaultOn,
     }));
@@ -190,7 +190,7 @@ export function makeDefaultCategories(): CommandCategory[] {
       id: m.id,
       title: m.title,
       icon: m.icon,
-      type: "obsidian" as CommandType,
+      type: "obsidian",
       value: m.commandId,
       enabled: m.defaultOn,
     }));
@@ -338,9 +338,9 @@ export function migrateSettings(data: unknown): LineActionsSettings {
   const rawDelay = obj.hoverExpandDelay ?? DEFAULT_HOVER_EXPAND_DELAY;
   const base = {
     showOnHover: obj.showOnHover ?? true,
-    toolbarPosition: obj.toolbarPosition ?? ("below" as ToolbarPosition),
-    triggerMode: obj.triggerMode ?? ("click" as TriggerMode),
-    submenuMode: obj.submenuMode ?? ("click" as SubmenuMode),
+    toolbarPosition: obj.toolbarPosition ?? "below",
+    triggerMode: obj.triggerMode ?? "click",
+    submenuMode: obj.submenuMode ?? "click",
     hoverExpandDelay: Math.min(
       HOVER_EXPAND_DELAY_MAX,
       Math.max(HOVER_EXPAND_DELAY_MIN, rawDelay),

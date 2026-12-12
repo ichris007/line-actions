@@ -130,13 +130,12 @@ async function writeClipboard(text: string): Promise<void> {
     // Fall through to the textarea approach below.
   }
   try {
-    const area = document.createElement("textarea");
+    const area = activeDocument.body.createEl("textarea", {
+      cls: "line-actions-clipboard-helper",
+    });
     area.value = text;
-    area.style.position = "fixed";
-    area.style.opacity = "0";
-    document.body.appendChild(area);
     area.select();
-    document.execCommand("copy");
+    activeDocument.execCommand("copy");
     area.remove();
   } catch (error) {
     new Notice(t("noticeCopyFail", String(error)));

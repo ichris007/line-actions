@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.1
+
+- Fixed community review issue: removed "Obsidian" from the manifest description.
+- Fixed direct inline style assignment by moving the clipboard helper style into `styles.css`.
+- Fixed unsupported API usage by removing `setTooltip()` calls that require a newer minimum app version.
+- Cleaned up unnecessary type assertions and improved popout-window compatibility.
+
 ## 0.2.0
 
 Initial public release preparation.

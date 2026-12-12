@@ -813,3 +813,11 @@
   width: 14px;
   height: 14px;
 }
+
+/* 剪贴板回退用的隐藏输入框；样式放在 CSS 中，避免运行期直接写 element.style */
+.line-actions-clipboard-helper {
+  position: fixed;
+  left: -9999px;
+  opacity: 0;
+  pointer-events: none;
+}
