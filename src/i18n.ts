@@ -50,9 +50,8 @@ const ZH = {
   navCommands: "命令",
   navAbout: "关于",
   // 常规 tab
-  cardInteraction: "交互行为",
-  setShowOnHover: "悬停显示行首按钮",
-  descShowOnHover: "鼠标位于某行时，在该行行首显示类型图标；关闭后按钮不再出现。",
+  cardLanguage: "语言",
+  cardToolbar: "行首工具栏",
   setTriggerMode: "一级菜单显示方式",
   descTriggerMode: "控制行首图标：点击图标弹出工具条（默认），或鼠标悬停在图标上就显示。",
   optClickIcon: "点击图标弹出",
@@ -61,6 +60,14 @@ const ZH = {
   descSubmenuMode: "控制分类按钮：点击分类进入子菜单（默认），或鼠标悬停在分类上就展开。",
   optClickCategory: "点击分类显示",
   optHoverCategory: "悬停分类显示",
+  setToolbarLayout: "行首工具栏布局",
+  descToolbarLayout: "单行（默认）：先显示分类，点进去再显示命令；双行：上方分类、下方命令，与选区工具栏一致。",
+  optLayoutSingle: "单行工具栏",
+  optLayoutDouble: "双行工具栏",
+  setCommandDisplay: "命令显示方式",
+  descCommandDisplay: "行首工具条与选区面板里的命令按钮，显示为图标还是文字。",
+  optDisplayIcon: "图标",
+  optDisplayText: "文字",
   setHoverDelay: "悬停展开延时",
   descHoverDelay:
     "仅在二级菜单为「悬停分类显示」时生效：鼠标停在分类上多久才展开子菜单。调大可避免划过时误展开。",
@@ -73,6 +80,19 @@ const ZH = {
   localeAuto: "跟随系统",
   localeZh: "中文",
   localeEn: "English",
+  // 选区工具栏（常规 tab）
+  cardSelection: "选区工具栏",
+  setSelectionEnabled: "启用选区工具栏",
+  descSelectionEnabled: "选中文字后在选区附近弹出格式面板，可对所选文字加粗、斜体、高亮等。",
+  setSelectionTrigger: "选区面板触发方式",
+  descSelectionTrigger: "选中即弹：松开鼠标即显示面板；小按钮触发：选区末尾显示一个小按钮，点击才弹面板。",
+  optSelectionAuto: "选中即弹",
+  optSelectionButton: "小按钮触发",
+  selectionTypeBtn: "更多命令",
+  selectionTypeTip: "打开全部分类，应用命令到选区",
+  selectionBackTip: "返回快捷格式",
+  selectionTriggerTip: "打开选区命令面板",
+  noticeEmptySelection: "行首快捷操作：请先选中一段文字。",
   // 命令 tab
   addCategory: "新建分类",
   noCategories: "还没有分类，点上面的「新建分类」开始。",
@@ -91,7 +111,8 @@ const ZH = {
   addCommand: "新建命令",
   // 命令面板
   paletteOpenSettings: "打开插件设置",
-  paletteOpenToolbar: "打开当前行的快捷工具条",
+  paletteOpenToolbar: "在当前光标处打开工具条",
+  paletteOpenSelection: "打开所选文字的格式面板",
   // 关于
   aboutIntroTitle: "Line Actions 简介",
   aboutSlogan: "把格式与编辑放到行首。",
@@ -121,6 +142,8 @@ const ZH = {
   descInsert: (pos: string, v: string) => `插入文本(${pos}) · ${v}`,
   descInsertCode: (lang: string, lines: number) => `插入代码块${lang} · ${lines} 行`,
   descObsidian: (v: string) => `Obsidian 命令 · ${v || "未选择"}`,
+  descWrap: (v: string) => `包裹选区 · ${v}`,
+  descBlock: (v: string) => `多行块 · ${v}`,
   posLineStart: "悬停行行首",
   posCursor: "光标位置",
   // 图标选择面板
@@ -155,6 +178,8 @@ const ZH = {
   cmdTypeInsert: "插入文本",
   cmdTypeInsertCode: "插入代码块",
   cmdTypeObsidian: "Obsidian 命令",
+  cmdTypeWrap: "包裹选区",
+  cmdTypeBlock: "多行块转换",
   cmdSelected: (name: string) => `已选：${name}`,
   cmdNotSelected: "尚未选择命令，点右侧按钮查找。",
   cmdNoListInline: "当前版本无法读取命令列表，可在下方手动填写命令 ID。",
@@ -177,6 +202,11 @@ const ZH = {
   valueInsert: "插入的文本",
   valueInsertCode: "代码内容",
   valueObsidian: "选择 Obsidian 命令",
+  valueWrap: "包裹模板",
+  valueBlock: "块转换动作",
+  blockActionDesc: "作用于选区覆盖的所有行；已经是该格式时再点一次可取消。",
+  wrapTemplateDesc: "用 {{sel}} 代表选中的文字，例如 **{{sel}}** 表示加粗；也可留纯文本用于清除格式。",
+  wrapTemplatePh: "例如：**{{sel}}** 或 [{{sel}}](url)",
   // Notice
   noticeCopyFail: (e: string) => "复制失败：" + e,
   noticeUnknownBuiltin: (v: string) => "行首快捷操作：未知的内置动作 " + v,
@@ -213,10 +243,8 @@ const EN: I18nDict = {
   navGeneral: "General",
   navCommands: "Commands",
   navAbout: "About",
-  cardInteraction: "Interaction",
-  setShowOnHover: "Show line-start buttons on hover",
-  descShowOnHover:
-    "Show a type icon at the start of a line when the mouse hovers over it; when off, the icon never appears.",
+  cardLanguage: "Language",
+  cardToolbar: "Line-start toolbar",
   setTriggerMode: "First-level menu trigger",
   descTriggerMode:
     "Controls the line-start icon: click it to open the toolbar (default), or hover over it to show.",
@@ -227,6 +255,15 @@ const EN: I18nDict = {
     "Controls category buttons: click a category to open its submenu (default), or hover to expand.",
   optClickCategory: "Click category",
   optHoverCategory: "Hover category",
+  setToolbarLayout: "Line-start toolbar layout",
+  descToolbarLayout: "Single row (default): show categories first, then open commands; double row: categories on top and commands below, same as the selection toolbar.",
+  optLayoutSingle: "Single-row toolbar",
+  optLayoutDouble: "Double-row toolbar",
+  setCommandDisplay: "Command display",
+  descCommandDisplay:
+    "Show command buttons in the line-start toolbar and selection panel as icons or as text.",
+  optDisplayIcon: "Icons",
+  optDisplayText: "Text",
   setHoverDelay: "Hover expand delay",
   descHoverDelay:
     "Only applies when the second level is set to hover: how long the mouse must rest on a category before expanding. Increase to avoid accidental expansion when passing over.",
@@ -239,6 +276,21 @@ const EN: I18nDict = {
   localeAuto: "Follow system",
   localeZh: "中文",
   localeEn: "English",
+  // Selection toolbar (General tab)
+  cardSelection: "Selection toolbar",
+  setSelectionEnabled: "Enable the selection toolbar",
+  descSelectionEnabled:
+    "Show a formatting panel near selected text, letting you bold, italicize, highlight, and more.",
+  setSelectionTrigger: "Selection panel trigger",
+  descSelectionTrigger:
+    "Show on selection: display the panel as soon as you finish selecting. Button trigger: show a small button at the end of the selection that opens the panel on click.",
+  optSelectionAuto: "Show on selection",
+  optSelectionButton: "Button trigger",
+  selectionTypeBtn: "More commands",
+  selectionTypeTip: "Open all categories and apply a command to the selection",
+  selectionBackTip: "Back to quick formats",
+  selectionTriggerTip: "Open the selection command panel",
+  noticeEmptySelection: "Line Actions: please select some text first.",
   addCategory: "New category",
   noCategories: "No categories yet. Click “New category” above to start.",
   itemUnit: "items",
@@ -256,7 +308,8 @@ const EN: I18nDict = {
   addCommand: "New command",
   // Command palette
   paletteOpenSettings: "Open plugin settings",
-  paletteOpenToolbar: "Open toolbar for current line",
+  paletteOpenToolbar: "Open toolbar at cursor",
+  paletteOpenSelection: "Open formatting panel for selected text",
   // About
   aboutIntroTitle: "About Line Actions",
   aboutSlogan: "Format and edit right where you write.",
@@ -287,6 +340,8 @@ const EN: I18nDict = {
   descInsert: (pos, v) => `Insert text (${pos}) · ${v}`,
   descInsertCode: (lang, lines) => `Insert code${lang} · ${lines} line${lines === 1 ? "" : "s"}`,
   descObsidian: (v) => `Obsidian command · ${v || "Not selected"}`,
+  descWrap: (v) => `Wrap selection · ${v}`,
+  descBlock: (v) => `Multiline block · ${v}`,
   posLineStart: "hovered line start",
   posCursor: "cursor",
   pickIconTitle: "Choose icon",
@@ -317,6 +372,8 @@ const EN: I18nDict = {
   cmdTypeInsert: "Insert text",
   cmdTypeInsertCode: "Insert code block",
   cmdTypeObsidian: "Obsidian command",
+  cmdTypeWrap: "Wrap selection",
+  cmdTypeBlock: "Multiline block",
   cmdSelected: (name) => `Selected: ${name}`,
   cmdNotSelected: "No command selected. Click the button on the right to find one.",
   cmdNoListInline:
@@ -340,6 +397,11 @@ const EN: I18nDict = {
   valueInsert: "Text to insert",
   valueInsertCode: "Code content",
   valueObsidian: "Choose an Obsidian command",
+  valueWrap: "Wrapper template",
+  valueBlock: "Block action",
+  blockActionDesc: "Applies to every line covered by the selection; applying the same format again removes it.",
+  wrapTemplateDesc: "Use {{sel}} for the selected text, e.g. **{{sel}}** for bold; leave plain text to clear formatting.",
+  wrapTemplatePh: "e.g. **{{sel}}** or [{{sel}}](url)",
   noticeCopyFail: (e) => "Copy failed: " + e,
   noticeUnknownBuiltin: (v) => "Line Actions: unknown built-in action " + v,
   noticeEmptyCommandId: "Line Actions: command ID is empty. Please reselect it in settings.",
@@ -384,6 +446,8 @@ export function commandTypeLabel(type: string): string {
     case "insert": return t("cmdTypeInsert");
     case "insertCode": return t("cmdTypeInsertCode");
     case "obsidian": return t("cmdTypeObsidian");
+    case "wrap": return t("cmdTypeWrap");
+    case "block": return t("cmdTypeBlock");
     default: return type;
   }
 }
@@ -425,11 +489,50 @@ export const OBSIDIAN_TITLE_I18N: Record<string, { zh: string; en: string }> = {
   "ins-hr": { zh: "插入分割线", en: "Insert horizontal rule" },
   "ins-table": { zh: "插入表格", en: "Insert table" },
   "ins-math": { zh: "插入数学块", en: "Insert math block" },
+  "ins-task": { zh: "插入任务", en: "Insert task" },
+  "ins-footnote": { zh: "插入脚注", en: "Insert footnote" },
   "adj-swap-up": { zh: "与上一行交换", en: "Swap with line above" },
   "adj-swap-down": { zh: "与下一行交换", en: "Swap with line below" },
   "edt-toggle-task": { zh: "切换任务状态", en: "Toggle task status" },
   "edt-rename-heading": { zh: "重命名标题", en: "Rename heading" },
+  "edt-undo": { zh: "撤销", en: "Undo" },
+  "edt-redo": { zh: "重做", en: "Redo" },
 };
+
+/** 选区包裹命令 id → 默认标题双语对照 */
+export const WRAP_TITLE_I18N: Record<string, { zh: string; en: string }> = {
+  "wrap-bold": { zh: "加粗", en: "Bold" },
+  "wrap-italic": { zh: "斜体", en: "Italic" },
+  "wrap-strike": { zh: "删除线", en: "Strikethrough" },
+  "wrap-highlight": { zh: "高亮", en: "Highlight" },
+  "wrap-code": { zh: "行内代码", en: "Inline code" },
+  "wrap-link": { zh: "链接", en: "Link" },
+  "wrap-clear": { zh: "清除格式", en: "Clear formatting" },
+  "wrap-comment": { zh: "注释", en: "Comment" },
+};
+
+/** 多行块转换动作 id → 默认标题双语对照 */
+export const BLOCK_TITLE_I18N: Record<string, { zh: string; en: string }> = {
+  "blk-bullet": { zh: "无序列表", en: "Bullet list" },
+  "blk-number": { zh: "有序列表", en: "Numbered list" },
+  "blk-todo": { zh: "任务列表", en: "Task list" },
+  "blk-code": { zh: "代码块", en: "Code block" },
+  "blk-callout": { zh: "标注块（首行标题）", en: "Callout (first line as title)" },
+  "blk-quote": { zh: "引用", en: "Quote" },
+  "blk-clear": { zh: "清除块格式", en: "Clear block format" },
+  "blk-remove-empty": { zh: "删除空行", en: "Remove empty lines" },
+  "blk-indent": { zh: "增加缩进", en: "Increase indent" },
+  "blk-outdent": { zh: "减少缩进", en: "Decrease indent" },
+  "blk-align-left": { zh: "行首对齐", en: "Align to left" },
+  "blk-heading-promote": { zh: "提升标题级别", en: "Promote heading level" },
+  "blk-heading-demote": { zh: "降低标题级别", en: "Demote heading level" },
+};
+
+/** 块转换动作 id → 当前语言下的显示名 */
+export function blockActionLabel(id: string): string {
+  const pair = BLOCK_TITLE_I18N[id];
+  return pair ? (currentLocale === "en" ? pair.en : pair.zh) : id;
+}
 
 /** 默认分类标签双语对照 */
 export const CATEGORY_LABEL_I18N: Record<string, { zh: string; en: string }> = {
@@ -437,6 +540,8 @@ export const CATEGORY_LABEL_I18N: Record<string, { zh: string; en: string }> = {
   "b-adjust": { zh: "调整", en: "Adjust" },
   "c-clipboard": { zh: "编辑", en: "Edit" },
   "d-insert": { zh: "插入", en: "Insert" },
+  "e-wrap": { zh: "选区格式", en: "Selection format" },
+  "f-block": { zh: "多行处理", en: "Multiline blocks" },
 };
 
 /**
@@ -444,7 +549,7 @@ export const CATEGORY_LABEL_I18N: Record<string, { zh: string; en: string }> = {
  * 若传入的 storedTitle 与任一语言默认值都不符，视为用户自定义标题，原样返回。
  */
 export function resolveCommandTitle(id: string, storedTitle: string): string {
-  const pair = BUILTIN_TITLE_I18N[id] ?? OBSIDIAN_TITLE_I18N[id];
+  const pair = BUILTIN_TITLE_I18N[id] ?? OBSIDIAN_TITLE_I18N[id] ?? WRAP_TITLE_I18N[id] ?? BLOCK_TITLE_I18N[id];
   if (!pair) return storedTitle;
   if (storedTitle !== pair.zh && storedTitle !== pair.en) return storedTitle;
   return currentLocale === "en" ? pair.en : pair.zh;

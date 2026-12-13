@@ -6,10 +6,10 @@
 
 - 插件 ID：`line-actions`
 - 插件名称：`Line Actions`
-- 当前版本：`0.2.1`
+- 当前版本：`0.4.0`
 - 仓库名：`line-actions`
 - 仓库地址：`https://github.com/ichris007/line-actions`
-- Release Tag：`0.2.1`，注意不要写成 `v0.2.1`
+- Release Tag：`0.4.0`，注意不要写成 `v0.4.0`
 - 最低 Obsidian 版本：`1.4.0`
 
 ## 1. 准备要上传的文件
@@ -56,7 +56,7 @@
 6. 回到 GitHub Desktop，确认变更里有：
    - `manifest.json`
    - `styles.css`
-   - `src/`
+   - `src/`（含新增的 `selection.ts`）
    - `versions.json`
    - `RELEASE_NOTES.md`
    - `CHANGELOG.md`
@@ -65,7 +65,7 @@
    - 以及其它发布材料
 7. Summary 填：
    ```text
-   Fix community review issues for Line Actions 0.2.1
+   Improve selection toolbar and add command display setting for Line Actions 0.4.0
    ```
 8. 点击 `Commit to main`。
 9. 点击 `Push origin`。
@@ -79,12 +79,12 @@
 2. 右侧找到 `Releases`，点击 `Create a new release`。
 3. `Choose a tag` 输入：
    ```text
-   0.2.1
+   0.4.0
    ```
-   注意：不要写 `v0.2.1`。
+   注意：不要写 `v0.4.0`。
 4. Release title 填：
    ```text
-   0.2.1
+   0.4.0
    ```
 5. Description 复制 `RELEASE_NOTES.md` 里的内容。
 6. 在 `Attach assets` 区域上传下面三个文件：
@@ -97,19 +97,19 @@
 
 7. 点击 `Publish release`。
 
-## 4. 回到社区目录页面重新提交
+## 4. 确认社区目录版本更新
 
 1. 打开：
    ```text
    https://community.obsidian.md
    ```
 2. 进入你的插件提交页面。
-3. 重新运行检查，或按页面提示重新提交审核。
+3. 确认插件条目状态正常；新版本由 GitHub Release 自动同步。
 4. GitHub repository URL 填：
    ```text
    https://github.com/ichris007/line-actions
    ```
-5. 如果页面询问版本号，使用 `0.2.1`。
+5. 本次是已上架插件的功能更新：发布 0.4.0 Release 后，社区目录会自动扫描到新版本，通常无需重新提交审核。若页面要求确认版本，使用 `0.4.0`。
 
 ## 5. 不需要处理的审核项
 

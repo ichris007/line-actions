@@ -3,6 +3,7 @@ import { EditorView, GutterMarker, gutter, ViewPlugin } from "@codemirror/view";
 import type LineActionsPlugin from "./main";
 import { t, resolveCommandTitle } from "./i18n";
 import { isHoverToolbarOpenFor, openToolbar } from "./toolbar";
+import { closeSelectionPanel } from "./selection";
 
 const setHoverLine = StateEffect.define<number | null>();
 
@@ -88,7 +89,6 @@ export function createLineActionsExtension(plugin: LineActionsPlugin) {
       constructor(readonly view: EditorView) {}
 
       mousemove(event: MouseEvent): void {
-        if (!plugin.settings.showOnHover) return;
         const target = event.target as HTMLElement | null;
         if (target && target.closest(".cm-gutter")) return;
         const position = this.view.posAtCoords({ x: event.clientX, y: event.clientY });
@@ -119,7 +119,6 @@ export function createLineActionsExtension(plugin: LineActionsPlugin) {
   const actionGutter = gutter({
     class: "line-actions-gutter",
     lineMarker(view, line) {
-      if (!plugin.settings.showOnHover) return null;
       const hovered = view.state.field(hoverField);
       if (hovered === null || hovered !== line.from) return null;
       return markerFor(view.state.doc.lineAt(line.from).text);
@@ -133,7 +132,6 @@ export function createLineActionsExtension(plugin: LineActionsPlugin) {
     initialSpacer: () => MARKERS.text,
     domEventHandlers: {
       mousemove(view, line, event) {
-        if (!plugin.settings.showOnHover) return false;
         const hovered = view.state.field(hoverField);
         if (hovered !== line.from) {
           view.dispatch({ effects: setHoverLine.of(line.from) });
@@ -142,6 +140,7 @@ export function createLineActionsExtension(plugin: LineActionsPlugin) {
           plugin.settings.triggerMode === "hover" &&
           !isHoverToolbarOpenFor(line.from)
         ) {
+          closeSelectionPanel();
           openToolbar(plugin, view, line.from, event as MouseEvent, true);
         }
         return false;
@@ -154,6 +153,7 @@ export function createLineActionsExtension(plugin: LineActionsPlugin) {
         if (plugin.settings.triggerMode === "hover") return false;
         const hovered = view.state.field(hoverField);
         if (hovered === null || hovered !== line.from) return false;
+        closeSelectionPanel();
         openToolbar(plugin, view, line.from, event as MouseEvent);
         return true;
       },

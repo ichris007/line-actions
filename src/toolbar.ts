@@ -1,14 +1,18 @@
 import type { EditorView } from "@codemirror/view";
 import { Notice, setIcon } from "obsidian";
+import { renderCommandIcon } from "./icon";
 import type LineActionsPlugin from "./main";
 import { executeCommand } from "./actions";
 import { t, resolveCommandTitle, resolveCategoryLabel } from "./i18n";
 import type { CommandCategory, CustomCommand, ToolbarPosition } from "./settings";
+import { shouldShowInsertDivider } from "./settings";
 
 let activeToolbar: HTMLElement | null = null;
 let activeCleanup: (() => void) | null = null;
 let hoverCloseTimer: number | null = null;
 let hoverLineFrom: number | null = null;
+// 双行模式记忆当前选中的分类 id（跨多次打开保留，与选区面板一致）
+let activeToolbarCategoryId: string | null = null;
 // 用户点击分类进入二级菜单后锁定，避免二级区域小、鼠标滑出导致菜单快速消失
 let hoverLocked = false;
 
@@ -128,13 +132,24 @@ export function openToolbar(
     }
   };
 
-  const makeActionButton = (action: CustomCommand): HTMLButtonElement => {
+  const makeActionButton = (
+    action: CustomCommand,
+    variant: "toolbar" | "sel" = "toolbar",
+  ): HTMLButtonElement => {
     const button = activeDocument.createElement("button");
-    button.className = "line-actions-toolbar-item";
+    button.className = variant === "sel" ? "line-actions-sel-type-item" : "line-actions-toolbar-item";
     button.type = "button";
     const title = resolveCommandTitle(action.id, action.title);
     button.setAttribute("aria-label", title);
-    setIcon(button, action.icon);
+    button.setAttribute("data-tip", title);
+    if (plugin.settings.commandDisplayMode === "text") {
+      // 文字模式：显示命令标题；无障碍名称与悬浮提示仍是同一标题
+      button.classList.add("la-text");
+      if (variant === "sel") button.createSpan({ text: title });
+      else button.createSpan({ cls: "line-actions-toolbar-item-label", text: title });
+    } else {
+      renderCommandIcon(button, action.icon);
+    }
     button.addEventListener("click", (clickEvent) => {
       clickEvent.preventDefault();
       clickEvent.stopPropagation();
@@ -146,9 +161,9 @@ export function openToolbar(
   };
 
   /** 设置按钮：一级、二级菜单末尾都显示，鼠标进入时取消任何待展开计时，避免"路过"被二级菜单打断 */
-  const makeSettingsButton = (): HTMLButtonElement => {
+  const makeSettingsButton = (variant: "toolbar" | "sel" = "toolbar"): HTMLButtonElement => {
     const button = activeDocument.createElement("button");
-    button.className = "line-actions-toolbar-settings";
+    button.className = variant === "sel" ? "line-actions-sel-settings" : "line-actions-toolbar-settings";
     button.type = "button";
     button.setAttribute("aria-label", t("settingsAria"));
     setIcon(button, "settings");
@@ -322,11 +337,16 @@ export function openToolbar(
     buttons.push(back);
     toolbar.appendChild(back);
 
-    for (const action of group.actions) {
+    group.actions.forEach((action, index) => {
+      if (shouldShowInsertDivider(group.category.id, group.actions, index)) {
+        const divider = activeDocument.createElement("span");
+        divider.className = "line-actions-group-divider";
+        toolbar.appendChild(divider);
+      }
       const button = makeActionButton(action);
       buttons.push(button);
       toolbar.appendChild(button);
-    }
+    });
     // 二级菜单末尾同样放设置按钮：即使鼠标"路过"误展开了二级，也能直接点到设置
     const settingsBtn = makeSettingsButton();
     buttons.push(settingsBtn);
@@ -336,9 +356,74 @@ export function openToolbar(
     buttons[0]?.focus();
   };
 
+  /** 双行模式：填充当前分类的命令到第二行（含插入分类的竖分隔线） */
+  const fillTwoRowCommands = (group: (typeof groups)[number]): void => {
+    const row = toolbar.querySelector("#line-actions-toolbar-commands-row") as HTMLElement | null;
+    if (!row) return;
+    row.empty();
+    group.actions.forEach((action, index) => {
+      if (shouldShowInsertDivider(group.category.id, group.actions, index)) {
+        const divider = activeDocument.createElement("span");
+        divider.className = "line-actions-group-divider";
+        row.appendChild(divider);
+      }
+      const button = makeActionButton(action, "sel");
+      buttons.push(button);
+      row.appendChild(button);
+    });
+  };
+
+  /**
+   * 双行模式：上排全部启用分类的标签（点击切换），下排当前分类的命令。
+   * 与选区面板 renderCategoryMenu 同构；切换分类时整体重绘，buttons 数组随之重建。
+   */
+  const renderTwoRow = (): void => {
+    toolbar.empty();
+    buttons = [];
+    const current = groups.find((g) => g.category.id === activeToolbarCategoryId) ?? groups[0]!;
+    activeToolbarCategoryId = current.category.id;
+
+    // 第一行：分类标签 + 末尾设置入口
+    const tabsRow = activeDocument.createElement("div");
+    tabsRow.className = "line-actions-sel-tabs";
+    for (const group of groups) {
+      const tab = activeDocument.createElement("button");
+      tab.className = "line-actions-sel-tab";
+      tab.type = "button";
+      const label = resolveCategoryLabel(group.category.id, group.category.label);
+      tab.textContent = label;
+      tab.setAttribute("aria-label", label);
+      if (group.category.id === current.category.id) tab.classList.add("is-active");
+      tab.addEventListener("click", (clickEvent) => {
+        clickEvent.preventDefault();
+        clickEvent.stopPropagation();
+        activeToolbarCategoryId = group.category.id;
+        renderTwoRow();
+      });
+      buttons.push(tab);
+      tabsRow.appendChild(tab);
+    }
+    const settingsBtn = makeSettingsButton("sel");
+    buttons.push(settingsBtn);
+    tabsRow.appendChild(settingsBtn);
+    toolbar.appendChild(tabsRow);
+
+    // 第二行：当前分类的命令
+    const commandsRow = activeDocument.createElement("div");
+    commandsRow.className = "line-actions-sel-commands";
+    commandsRow.id = "line-actions-toolbar-commands-row";
+    toolbar.appendChild(commandsRow);
+    fillTwoRowCommands(current);
+
+    placeToolbar(toolbar, event, plugin.settings.toolbarPosition);
+    if (!hoverMode || !initialRender) buttons[0]?.focus();
+    initialRender = false;
+  };
+
   document.body.appendChild(toolbar);
   activeToolbar = toolbar;
-  renderRoot();
+  if (plugin.settings.toolbarLayout === "double") renderTwoRow();
+  else renderRoot();
 
   const onDocMouseDown = (downEvent: MouseEvent): void => {
     if (!toolbar.contains(downEvent.target as Node)) closeToolbar();
@@ -365,7 +450,8 @@ export function openToolbar(
   // 悬停模式：鼠标在工具条上或 T 图标上时保持，移开后延迟关闭
   const onToolbarEnter = (): void => cancelHoverClose();
   // 二级锁定后用较长兜底延迟给足点击时间；一级仍用较短延迟，移开即收起
-  const hoverLeaveDelay = (): number => (hoverLocked ? 2500 : 350);
+  const hoverLeaveDelay = (): number =>
+    plugin.settings.toolbarLayout === "double" ? 600 : hoverLocked ? 2500 : 350;
   const onToolbarLeave = (): void => scheduleHoverClose(hoverLeaveDelay());
   const gutterMarker = (event.target as HTMLElement | null)?.closest?.(
     ".cm-gutterElement",

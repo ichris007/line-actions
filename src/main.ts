@@ -13,26 +13,36 @@ import {
 } from "obsidian";
 import { createLineActionsExtension } from "./gutter";
 import { closeToolbar, openToolbar } from "./toolbar";
+import {
+  closeSelectionPanel,
+  createSelectionExtension,
+  openSelectionPanelForView,
+} from "./selection";
 import { BUILTIN_RUNNERS } from "./actions";
 import {
   t,
   setLocale,
   commandTypeLabel,
+  blockActionLabel,
   resolveCommandTitle,
   resolveCategoryLabel,
   type Locale,
 } from "./i18n";
+import { renderCommandIcon } from "./icon";
 import {
   BUILTIN_LABELS,
+  BLOCK_ACTION_IDS,
   DEFAULT_SETTINGS,
   DEFAULT_HOVER_EXPAND_DELAY,
   HOVER_EXPAND_DELAY_MAX,
   HOVER_EXPAND_DELAY_MIN,
   migrateSettings,
+  type CommandDisplayMode,
   type CommandType,
   type CustomCommand,
   type LineActionsSettings,
   type SubmenuMode,
+  type ToolbarLayout,
   type ToolbarPosition,
   type TriggerMode,
 } from "./settings";
@@ -44,12 +54,14 @@ export default class LineActionsPlugin extends Plugin {
   async onload(): Promise<void> {
     await this.loadSettings();
     this.registerEditorExtension(createLineActionsExtension(this));
+    this.registerEditorExtension(createSelectionExtension(this));
     this.addSettingTab(new LineActionsSettingTab(this.app, this));
     this.registerPaletteCommands();
   }
 
   onunload(): void {
     closeToolbar();
+    closeSelectionPanel();
   }
 
   async loadSettings(): Promise<void> {
@@ -84,9 +96,25 @@ export default class LineActionsPlugin extends Plugin {
         return true;
       },
     });
+    const openSelectionCommand = this.addCommand({
+      id: "open-selection-panel",
+      name: t("paletteOpenSelection"),
+      icon: "text-cursor-input",
+      editorCheckCallback: (checking, editor, ctx) => {
+        if (!(ctx instanceof MarkdownView)) return false;
+        if (editor.getCursor("from").line === editor.getCursor("to").line &&
+            editor.getCursor("from").ch === editor.getCursor("to").ch) return false;
+        if (!checking) {
+          const cm = (ctx.editor as unknown as { cm?: EditorView }).cm;
+          if (cm) openSelectionPanelForView(this, cm);
+        }
+        return true;
+      },
+    });
     this.paletteCommands = [
       { command: openSettings, label: () => t("paletteOpenSettings") },
       { command: openToolbarCommand, label: () => t("paletteOpenToolbar") },
+      { command: openSelectionCommand, label: () => t("paletteOpenSelection") },
     ];
   }
 
@@ -101,7 +129,7 @@ export default class LineActionsPlugin extends Plugin {
     }
   }
 
-  /** 从当前光标行生成一个锚点事件，让命令面板命令也能在同一位置弹工具条 */
+  /** 从当前光标位置生成锚点事件：命令面板/快捷键触发时工具条就近弹在光标旁 */
   private getToolbarTarget(
     editor: Editor,
     view: MarkdownView,
@@ -110,8 +138,9 @@ export default class LineActionsPlugin extends Plugin {
     if (!cm) return null;
     const cursor = editor.getCursor("from");
     const from = editor.posToOffset({ line: cursor.line, ch: 0 });
-    const anchor =
-      cm.coordsAtPos(from) ?? cm.coordsAtPos(editor.posToOffset(cursor));
+    // 以光标实际位置为锚点（就地弹出）；拿不到时回退到行首
+    const cursorOffset = editor.posToOffset(cursor);
+    const anchor = cm.coordsAtPos(cursorOffset) ?? cm.coordsAtPos(from);
     if (!anchor) return null;
     return {
       view: cm,
@@ -135,6 +164,7 @@ export default class LineActionsPlugin extends Plugin {
     this.settings.locale = locale;
     setLocale(locale);
     closeToolbar();
+    closeSelectionPanel();
     this.refreshCommandNames();
     void this.saveSettings();
   }
@@ -221,12 +251,11 @@ class LineActionsSettingTab extends PluginSettingTab {
 
   /** 常规设置 */
   private renderGeneral(body: HTMLElement): void {
-    const card = body.createDiv({ cls: "la-settings-card" });
-    card.createDiv({ cls: "la-settings-card-caption", text: t("cardInteraction") });
-    const rows = card.createDiv({ cls: "la-settings-rows" });
-
-    // 语言设置放在常规 tab 最前，方便一眼找到
-    this.row(rows, {
+    // 插件语言：单独一组，不放进行首工具栏
+    const langCard = body.createDiv({ cls: "la-settings-card" });
+    langCard.createDiv({ cls: "la-settings-card-caption", text: t("cardLanguage") });
+    const langRows = langCard.createDiv({ cls: "la-settings-rows" });
+    this.row(langRows, {
       title: t("setLocale"),
       desc: t("descLocale"),
       fill: (control) =>
@@ -242,17 +271,46 @@ class LineActionsSettingTab extends PluginSettingTab {
             }),
         ),
     });
+
+    // 行首工具栏
+    const card = body.createDiv({ cls: "la-settings-card" });
+    card.createDiv({ cls: "la-settings-card-caption", text: t("cardToolbar") });
+    const rows = card.createDiv({ cls: "la-settings-rows" });
+
+    // 工具条显示位置
     this.row(rows, {
-      title: t("setShowOnHover"),
-      desc: t("descShowOnHover"),
+      title: t("setToolbarPos"),
+      desc: t("descToolbarPos"),
       fill: (control) =>
-        new Setting(control).addToggle((toggle) =>
-          toggle.setValue(this.plugin.settings.showOnHover).onChange(async (value) => {
-            this.plugin.settings.showOnHover = value;
-            await this.plugin.saveSettings();
-          }),
+        new Setting(control).addDropdown((dropdown) =>
+          dropdown
+            .addOption("below", t("optBelow"))
+            .addOption("above", t("optAbove"))
+            .setValue(this.plugin.settings.toolbarPosition)
+            .onChange(async (value) => {
+              this.plugin.settings.toolbarPosition = value as ToolbarPosition;
+              await this.plugin.saveSettings();
+            }),
         ),
     });
+    // 行首工具栏布局
+    this.row(rows, {
+      title: t("setToolbarLayout"),
+      desc: t("descToolbarLayout"),
+      fill: (control) =>
+        new Setting(control).addDropdown((dropdown) =>
+          dropdown
+            .addOption("single", t("optLayoutSingle"))
+            .addOption("double", t("optLayoutDouble"))
+            .setValue(this.plugin.settings.toolbarLayout ?? "single")
+            .onChange(async (value) => {
+              this.plugin.settings.toolbarLayout = value as ToolbarLayout;
+              closeToolbar();
+              await this.plugin.saveSettings();
+            }),
+        ),
+    });
+    // 一级菜单显示方式
     this.row(rows, {
       title: t("setTriggerMode"),
       desc: t("descTriggerMode"),
@@ -268,6 +326,7 @@ class LineActionsSettingTab extends PluginSettingTab {
             }),
         ),
     });
+    // 二级菜单显示方式
     this.row(rows, {
       title: t("setSubmenuMode"),
       desc: t("descSubmenuMode"),
@@ -283,6 +342,25 @@ class LineActionsSettingTab extends PluginSettingTab {
             }),
         ),
     });
+    // 命令显示方式
+    this.row(rows, {
+      title: t("setCommandDisplay"),
+      desc: t("descCommandDisplay"),
+      fill: (control) =>
+        new Setting(control).addDropdown((dropdown) =>
+          dropdown
+            .addOption("icon", t("optDisplayIcon"))
+            .addOption("text", t("optDisplayText"))
+            .setValue(this.plugin.settings.commandDisplayMode ?? "icon")
+            .onChange(async (value) => {
+              this.plugin.settings.commandDisplayMode = value as CommandDisplayMode;
+              closeToolbar();
+              closeSelectionPanel();
+              await this.plugin.saveSettings();
+            }),
+        ),
+    });
+    // 悬停展开延时
     this.row(rows, {
       title: t("setHoverDelay"),
       desc: t("descHoverDelay"),
@@ -300,17 +378,35 @@ class LineActionsSettingTab extends PluginSettingTab {
             }),
         ),
     });
-    this.row(rows, {
-      title: t("setToolbarPos"),
-      desc: t("descToolbarPos"),
+
+    // 选区工具栏卡片
+    const selCard = body.createDiv({ cls: "la-settings-card" });
+    selCard.createDiv({ cls: "la-settings-card-caption", text: t("cardSelection") });
+    const selRows = selCard.createDiv({ cls: "la-settings-rows" });
+    this.row(selRows, {
+      title: t("setSelectionEnabled"),
+      desc: t("descSelectionEnabled"),
+      fill: (control) =>
+        new Setting(control).addToggle((toggle) =>
+          toggle.setValue(this.plugin.settings.selectionEnabled).onChange(async (value) => {
+            this.plugin.settings.selectionEnabled = value;
+            if (!value) closeSelectionPanel();
+            await this.plugin.saveSettings();
+          }),
+        ),
+    });
+    this.row(selRows, {
+      title: t("setSelectionTrigger"),
+      desc: t("descSelectionTrigger"),
       fill: (control) =>
         new Setting(control).addDropdown((dropdown) =>
           dropdown
-            .addOption("below", t("optBelow"))
-            .addOption("above", t("optAbove"))
-            .setValue(this.plugin.settings.toolbarPosition)
+            .addOption("auto", t("optSelectionAuto"))
+            .addOption("button", t("optSelectionButton"))
+            .setValue(this.plugin.settings.selectionTrigger ?? "auto")
             .onChange(async (value) => {
-              this.plugin.settings.toolbarPosition = value as ToolbarPosition;
+              this.plugin.settings.selectionTrigger = value as "auto" | "button";
+              closeSelectionPanel();
               await this.plugin.saveSettings();
             }),
         ),
@@ -492,6 +588,10 @@ class LineActionsSettingTab extends PluginSettingTab {
       }
       case "obsidian":
         return t("descObsidian", cmd.value);
+      case "wrap":
+        return t("descWrap", cmd.value);
+      case "block":
+        return t("descBlock", blockActionLabel(cmd.value));
     }
   }
 
@@ -849,7 +949,7 @@ class CommandModal extends Modal {
     iconSetting.addButton((button) => {
       const wrap = button.buttonEl.createDiv({ cls: "la-icon-pick" });
       iconPreview = wrap.createSpan({ cls: "la-icon-pick-preview" });
-      setIcon(iconPreview.createSpan(), this.draft.icon);
+      renderCommandIcon(iconPreview.createSpan(), this.draft.icon);
       wrap.createSpan({ cls: "la-icon-pick-name", text: this.draft.icon });
       wrap.createSpan({ cls: "la-icon-pick-edit", text: t("iconPickChoose") });
       button.setTooltip(t("iconPickTip"));
@@ -857,7 +957,7 @@ class CommandModal extends Modal {
         new IconPickerModal(this.app, this.draft.icon, (icon) => {
           this.draft.icon = icon;
           iconPreview.empty();
-          setIcon(iconPreview.createSpan(), icon);
+          renderCommandIcon(iconPreview.createSpan(), icon);
           const nameEl = wrap.querySelector(".la-icon-pick-name");
           if (nameEl) nameEl.textContent = icon;
         }).open();
@@ -865,13 +965,13 @@ class CommandModal extends Modal {
     });
 
     new Setting(body).setName(t("fieldCommandType")).addDropdown((dropdown) => {
-      for (const type of ["builtin", "prefix", "insert", "insertCode", "obsidian"] as CommandType[]) {
+      for (const type of ["builtin", "prefix", "insert", "insertCode", "obsidian", "wrap", "block"] as CommandType[]) {
         dropdown.addOption(type, commandTypeLabel(type));
       }
       dropdown.setValue(this.draft.type).onChange((v) => {
         this.draft.type = v as CommandType;
         // 切换类型时给一个合理的默认参数
-        this.draft.value = v === "builtin" ? "text" : "";
+        this.draft.value = v === "builtin" ? "text" : v === "wrap" ? "**{{sel}}**" : v === "block" ? "blk-bullet" : "";
         rerenderValue();
       });
     });
@@ -890,6 +990,33 @@ class CommandModal extends Modal {
           const chosen = this.draft.value in BUILTIN_RUNNERS ? this.draft.value : "text";
           dropdown.setValue(chosen).onChange((v) => (this.draft.value = v));
         });
+        return;
+      }
+
+      if (type === "wrap") {
+        new Setting(valueHost)
+          .setName(t("valueWrap"))
+          .setDesc(t("wrapTemplateDesc"))
+          .addTextArea((text) => {
+            text.setValue(this.draft.value).onChange((v) => (this.draft.value = v));
+            text.inputEl.addClass("la-text-input");
+            text.inputEl.rows = 2;
+            text.inputEl.placeholder = t("wrapTemplatePh");
+          });
+        return;
+      }
+
+      if (type === "block") {
+        new Setting(valueHost)
+          .setName(t("valueBlock"))
+          .setDesc(t("blockActionDesc"))
+          .addDropdown((dropdown) => {
+            for (const id of BLOCK_ACTION_IDS) dropdown.addOption(id, blockActionLabel(id));
+            const chosen = BLOCK_ACTION_IDS.some((id) => id === this.draft.value)
+              ? this.draft.value
+              : "blk-bullet";
+            dropdown.setValue(chosen).onChange((v) => (this.draft.value = v));
+          });
         return;
       }
 
@@ -977,6 +1104,7 @@ class CommandModal extends Modal {
     save.addEventListener("click", () => {
       if (!this.draft.title.trim()) return;
       if (this.draft.type === "obsidian" && !this.draft.value) return;
+      if (this.draft.type === "block" && !BLOCK_ACTION_IDS.some((id) => id === this.draft.value)) return;
       void Promise.resolve(this.onSave({ ...this.draft })).then(() => this.close());
     });
   }
@@ -988,6 +1116,8 @@ class CommandModal extends Modal {
       case "insert": return t("valueInsert");
       case "insertCode": return t("valueInsertCode");
       case "obsidian": return t("valueObsidian");
+      case "wrap": return t("valueWrap");
+      case "block": return t("valueBlock");
     }
   }
 }

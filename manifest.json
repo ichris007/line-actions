@@ -1,8 +1,8 @@
 {
   "id": "line-actions",
   "name": "Line Actions",
-  "version": "0.2.1",
-  "minAppVersion": "1.4.0",
+  "version": "0.4.0",
+  "minAppVersion": "1.8.0",
   "description": "Hover a line to reveal a compact gutter toolbar for formatting, editing, inserting, and running commands.",
   "author": "Lifein",
   "authorUrl": "https://github.com/ichris007",

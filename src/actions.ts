@@ -2,7 +2,8 @@ import type { EditorView } from "@codemirror/view";
 import { Notice } from "obsidian";
 import type { App } from "obsidian";
 import { t } from "./i18n";
-import type { BuiltinActionId, CustomCommand } from "./settings";
+import type { BlockActionId, BuiltinActionId, CustomCommand } from "./settings";
+import { transformBlockLines } from "./blockText";
 
 type Runner = (view: EditorView, from: number) => void;
 
@@ -78,12 +79,60 @@ function insertCodeBlock(view: EditorView, from: number, code: string, lang?: st
   view.dispatch({ changes: { from: line.to, insert: block } });
 }
 
+/**
+ * 内置「插入标注块」命令只插入两行（标题 + Contents）。
+ * 这里在 callout 块末尾再补一个空的引用行 ">"，方便直接接着写正文。
+ * 只作用于光标所在的连续引用块；若光标不在引用行内则跳过，避免插错位置。
+ */
+function appendCalloutTailRow(view: EditorView): void {
+  const pos = view.state.selection.main.head;
+  const doc = view.state.doc;
+  const start = doc.lineAt(pos);
+  // 守卫：光标必须落在引用行内（callout 的标题行或正文行）
+  if (!/^\s*>/.test(start.text)) return;
+  // 向下扫描连续的引用行，找到该 callout 的最后一行
+  let tail = start;
+  let n = start.number + 1;
+  while (n <= doc.lines) {
+    const line = doc.line(n);
+    if (!/^\s*>/.test(line.text)) break;
+    tail = line;
+    n++;
+  }
+  const indent = tail.text.match(/^\s*/)?.[0] ?? "";
+  view.dispatch({ changes: { from: tail.to, insert: `\n${indent}>` } });
+}
+
 function toggleInlineCode(view: EditorView, from: number): void {
   const line = view.state.doc.lineAt(from);
   const { indent, body } = splitLine(line.text);
   const converted =
     body.startsWith("`") && body.endsWith("`") ? body.slice(1, -1) : "`" + body + "`";
   replaceLine(view, from, indent + converted);
+}
+
+/**
+ * 去掉整行的行内代码包裹（与「行内代码」命令对应）。
+ * 仅当首尾是等长反引号串、且正文内部不含等长或更长的反引号串时才剥离，
+ * 避免误伤「用 `code` 写代码」这类正文里本来就有的行内代码。
+ */
+function stripInlineCodeWrap(body: string): string {
+  const match = body.match(/^(`+)([\s\S]*?)\1$/);
+  if (!match) return body;
+  const fence = match[1]!;
+  const inner = match[2]!;
+  const innerRuns = inner.match(/`+/g) ?? [];
+  if (innerRuns.some((run) => run.length >= fence.length)) return body;
+  return inner;
+}
+
+/** 转为正文：剥离行首块标记（标题/引用/列表/任务/有序）与整行行内代码包裹 */
+function toPlainText(view: EditorView, from: number): void {
+  const line = view.state.doc.lineAt(from);
+  const { indent, body } = splitLine(line.text);
+  const unwrapped = stripInlineCodeWrap(body);
+  const plain = unwrapped.replace(PREFIX_RE, "");
+  replaceLine(view, from, indent + plain);
 }
 
 function shiftIndent(view: EditorView, from: number, amount: number): void {
@@ -161,6 +210,8 @@ const CURSOR_INSERT_COMMANDS = new Set<string>([
   "editor:insert-embed",
   "editor:insert-link",
   "editor:insert-tag",
+  // 脚注在光标处插入标记并跳到文末定义处，保留用户光标位置
+  "editor:insert-footnote",
   // 附件/图片选择后插入到当前光标处，不跳到悬停行
   "editor:attach-file",
 ]);
@@ -198,11 +249,20 @@ function activateViewEditor(app: App, view: EditorView): void {
  * 拿到后可直接调用 editor.exec("toggleFold") 等公开命令，绕开
  * executeCommandById 的活动编辑器检查（该检查从浮层触发时常失败）。
  */
-function findViewEditor(app: App, view: EditorView): { exec?: (cmd: "toggleFold") => void } | null {
+function findViewEditor(app: App, view: EditorView): {
+  exec?: (cmd: "toggleFold") => void;
+  undo?: () => void;
+  redo?: () => void;
+} | null {
   const ws = app.workspace as unknown as {
     getLeavesOfType?: (type: string) => {
       view?: {
-        editor?: { cm?: EditorView; exec?: (cmd: "toggleFold") => void };
+        editor?: {
+          cm?: EditorView;
+          exec?: (cmd: "toggleFold") => void;
+          undo?: () => void;
+          redo?: () => void;
+        };
       };
     }[];
     setActiveLeaf?: (leaf: unknown, options?: { focus?: boolean }) => void;
@@ -219,6 +279,26 @@ function findViewEditor(app: App, view: EditorView): { exec?: (cmd: "toggleFold"
     // 内部 API 不可用时退化为 null，交给调用方兜底
   }
   return null;
+}
+
+/**
+ * 撤销/重做：用 Obsidian 公开 Editor.undo()/redo()。
+ * executeCommandById("editor:undo"/"editor:redo") 依赖 editorCheckCallback 的活动编辑器检查，
+ * 从浮层按钮触发时该检查常失败返回 false（表现为"命令执行失败"）。
+ * 拿到 Editor 实例后直接调用公开方法可绕开该检查，作用在正确的编辑器上。
+ * 返回 false 表示拿不到实例，交给调用方走 executeCommandById 兜底。
+ */
+function undoRedoViaEditor(app: App, view: EditorView, isUndo: boolean): boolean {
+  const editor = findViewEditor(app, view);
+  if (!editor) return false;
+  if (isUndo) {
+    if (!editor.undo) return false;
+    editor.undo();
+  } else {
+    if (!editor.redo) return false;
+    editor.redo();
+  }
+  return true;
 }
 
 /**
@@ -243,7 +323,7 @@ function toggleFoldAtLine(app: App, view: EditorView, from: number): boolean {
 }
 
 export const BUILTIN_RUNNERS: Record<BuiltinActionId, Runner> = {
-  text: (v, f) => withPrefix(v, f, ""),
+  text: toPlainText,
   h1: (v, f) => withPrefix(v, f, "# "),
   h2: (v, f) => withPrefix(v, f, "## "),
   h3: (v, f) => withPrefix(v, f, "### "),
@@ -263,6 +343,161 @@ export const BUILTIN_RUNNERS: Record<BuiltinActionId, Runner> = {
   cut: (v, f) => copyLine(v, f, true),
   delete: deleteLine,
 };
+
+/**
+ * ============ 选区包裹命令 ============
+ * 对选中的文字套用 Markdown 标记（加粗/斜体/删除线/高亮/行内代码/链接），
+ * 或清除选区两端已有的包裹标记。执行后把选区更新为"新文本"整体，
+ * 便于用户连续叠加多种格式（如先加粗再斜体）。
+ */
+
+/** 已知的可剥离包裹标记，长的放前面，避免 * 先于 ** 命中 */
+const WRAPPER_MARKS = ["**", "~~", "==", "__", "*", "`"];
+
+/** 清除选区文本两端的包裹标记（含链接 [text](url) 的外壳） */
+function stripWrappers(text: string): string {
+  let value = text;
+  // 链接外壳：把 [label](target) 收敛为 label
+  const link = value.match(/^\[([^\]]*)\]\(([^)]*)\)$/);
+  if (link) value = link[1] ?? "";
+  // 反复剥离两端成对标记
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const mark of WRAPPER_MARKS) {
+      if (
+        value.length >= mark.length * 2 &&
+        value.startsWith(mark) &&
+        value.endsWith(mark)
+      ) {
+        value = value.slice(mark.length, value.length - mark.length);
+        changed = true;
+        break;
+      }
+    }
+  }
+  return value;
+}
+
+/** 模板是否已"包裹"了选区文本（用于 toggle 再次点击时解除） */
+function isWrappedBy(text: string, before: string, after: string): boolean {
+  if (
+    !(
+      text.length >= before.length + after.length &&
+      text.startsWith(before) &&
+      text.endsWith(after)
+    )
+  ) {
+    return false;
+  }
+  // 单字符标记（* / ` 等）需辨别"自己的包裹"与"别的更长标记的两端"：
+  // 对 **文字** 再点斜体 * 时，字符串确实以 * 开头结尾，但去掉一层 * 后
+  // 内层仍是 *文字*，说明这是粗体的星号，应叠加成 ***文字*** 而非 toggle。
+  if (before === after && before.length === 1) {
+    const inner = text.slice(before.length, text.length - after.length);
+    if (inner.startsWith(before) && inner.endsWith(before)) return false;
+  }
+  return true;
+}
+
+/**
+ * 执行一条包裹选区命令。
+ * - from/to 是弹出面板时快照下来的选区位置，避免点击浮层导致选区丢失。
+ * - template 用 {{sel}} 占位代表选中的文字；wrap-clear 走剥离逻辑。
+ */
+export function executeWrapCommand(
+  view: EditorView,
+  from: number,
+  to: number,
+  command: CustomCommand,
+): { from: number; to: number } | null {
+  const clampedTo = Math.min(to, view.state.doc.length);
+  if (from < 0 || clampedTo <= from) return null;
+  const selected = view.state.doc.sliceString(from, clampedTo);
+  const template = command.value;
+
+  let insert: string;
+  if (command.id === "wrap-clear" || template === "{{sel}}") {
+    insert = stripWrappers(selected);
+  } else {
+    const parts = template.split("{{sel}}");
+    const before = parts[0] ?? "";
+    const after = parts.length > 1 ? (parts.slice(1).join("{{sel}}")) : "";
+    // 已包裹则解除（toggle），否则套上模板
+    if (before || after) {
+      insert = isWrappedBy(selected, before, after)
+        ? selected.slice(before.length, selected.length - after.length)
+        : before + selected + after;
+    } else {
+      insert = selected;
+    }
+  }
+
+  if (insert === selected) {
+    // 没有变化也把选区恢复一下（点击面板可能让编辑器失焦）
+    view.dispatch({ selection: { anchor: from, head: clampedTo } });
+    return { from, to: clampedTo };
+  }
+
+  view.dispatch({
+    changes: { from, to: clampedTo, insert },
+    selection: { anchor: from, head: from + insert.length },
+  });
+  return { from, to: from + insert.length };
+}
+
+/**
+ * ============ 多行块转换命令 ============
+ * 作用于选区覆盖的所有行（无序/有序/任务/代码/标注/引用/清除）。
+ * 与逐行 builtin 不同：即使选区只落在某行中间，也会转换该行整体；
+ * 选区末尾恰好落在下一行行首时回退一行，避免误伤未选中的行。
+ */
+
+interface BlockLineRange {
+  start: number;
+  end: number;
+  lines: string[];
+}
+
+function fullLineRange(view: EditorView, from: number, to: number): BlockLineRange | null {
+  const doc = view.state.doc;
+  const clampedTo = Math.min(to, doc.length);
+  if (from < 0 || clampedTo <= from) return null;
+  const first = doc.lineAt(from);
+  let last = doc.lineAt(clampedTo);
+  // to 正好是下一行的行首：说明用户实际选到上一行末尾，不应包含这一行
+  if (last.from === clampedTo && clampedTo > from) last = doc.lineAt(clampedTo - 1);
+  const lines: string[] = [];
+  for (let n = first.number; n <= last.number; n++) {
+    const line = doc.line(n);
+    if (!line) break;
+    lines.push(line.text);
+  }
+  if (lines.length === 0) return null;
+  return { start: first.from, end: last.to, lines };
+}
+
+/** 执行一条多行块转换命令，执行后把选区更新为转换后的整块文本 */
+export function executeBlockCommand(
+  view: EditorView,
+  from: number,
+  to: number,
+  command: CustomCommand,
+): void {
+  const range = fullLineRange(view, from, to);
+  if (!range) return;
+  const insert = transformBlockLines(command.value as BlockActionId, range.lines);
+  const clampedTo = Math.min(to, view.state.doc.length);
+  if (insert === range.lines.join("\n")) {
+    // 无变化时也恢复选区，避免点击浮层后焦点丢失
+    view.dispatch({ selection: { anchor: from, head: clampedTo } });
+    return;
+  }
+  view.dispatch({
+    changes: { from: range.start, to: range.end, insert },
+    selection: { anchor: range.start, head: range.start + insert.length },
+  });
+}
 
 /**
  * 统一命令分发器：执行一条自定义命令。
@@ -298,10 +533,35 @@ export function executeCommand(
       // 代码块属于块操作：仍在悬停行下方插入
       insertCodeBlock(view, from, command.value, command.codeLang);
       return;
+    case "wrap":
+      // 选区命令由 selection.ts 直接调用 executeWrapCommand；此处兜底取当前选区
+      {
+        const sel = view.state.selection.main;
+        executeWrapCommand(view, sel.from, sel.to, command);
+      }
+      return;
+    case "block":
+      // 多行块命令：选区面板用快照精确选区；行首工具条兜底用当前选区，
+      // 无选区时把悬停行当作单行块处理
+      {
+        const sel = view.state.selection.main;
+        if (sel.empty) {
+          const line = view.state.doc.lineAt(from);
+          executeBlockCommand(view, line.from, line.to, command);
+        } else {
+          executeBlockCommand(view, sel.from, sel.to, command);
+        }
+      }
+      return;
     case "obsidian": {
       if (!command.value) {
         new Notice(t("noticeEmptyCommandId"));
         return;
+      }
+      // 撤销/重做：直接走公开 Editor API，绕开 executeCommandById 的活动编辑器检查
+      if (command.value === "editor:undo" || command.value === "editor:redo") {
+        if (undoRedoViaEditor(app, view, command.value === "editor:undo")) return;
+        // 拿不到 Editor 实例时继续走下面的 executeCommandById 兜底
       }
       const isCursorInsert = CURSOR_INSERT_COMMANDS.has(command.value);
       // 插入当前日期/时间：用内置实现，避免 executeCommandById 的
@@ -340,6 +600,9 @@ export function executeCommand(
         const ok = commands.executeCommandById(command.value);
         if (ok === false) {
           new Notice(t("noticeExecFail", command.value));
+        } else if (command.value === "editor:insert-callout") {
+          // 内置命令插入的两行 callout 末尾再补一个空引用行 ">"
+          appendCalloutTailRow(view);
         }
       } catch (error) {
         new Notice(t("noticeExecError", String(error)));
