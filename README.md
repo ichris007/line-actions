@@ -6,21 +6,14 @@ Line Actions is an Obsidian plugin with two fast formatting entry points: a line
 
 ## Demo
 
+![Line Actions demo](./screenshot/line-actions-1.gif)
+
+↑ The GIF shows the in-editor selection toolbar, along with the category and command menus.
+
 ![Line Actions demo](./screenshot/line-actions.gif)
 
-The GIF shows the line-start marker, the category toolbar, and the command menu.
+↑ The GIF shows the line-start marker, the category toolbar, and the command menu.
 
-## Screenshots
-
-Category toolbar:
-
-![Line Actions category toolbar](./screenshot/line-actions_1.jpg)
-
-Format commands:
-
-![Line Actions format commands](./screenshot/line-actions_2.jpg)
-
-The red arrows in the screenshots point to the line-start marker.
 
 ## Features
 
