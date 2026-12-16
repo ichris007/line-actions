@@ -474,6 +474,21 @@ body .cm-gutters-before:has(> .line-actions-gutter) > .cm-gutter.cm-lineNumbers 
   min-width: 0;
 }
 
+/* 间距设置：滑块旁的数字输入框 */
+.la-gap-number {
+  order: 1;
+  width: 56px;
+  margin-left: 8px;
+  padding: 4px 6px;
+  background: var(--background-primary-alt, var(--background-primary));
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 4px;
+  color: var(--text-normal);
+  font-family: var(--font-ui);
+  font-size: var(--font-ui-small);
+  text-align: center;
+}
+
 /* ── 命令管理：小图标按钮 / 新建 / Modal ── */
 .la-group-actions {
   display: inline-flex;
@@ -1222,13 +1237,6 @@ body .cm-gutters-before:has(> .line-actions-gutter) > .cm-gutter.cm-lineNumbers 
 .line-actions-popover-item:focus-visible {
   background-color: var(--background-modifier-hover);
   outline: none;
-}
-
-.line-actions-popover-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  flex: 0 0 auto;
 }
 
 .line-actions-popover-icon {

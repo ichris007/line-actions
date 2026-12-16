@@ -1,3 +1,12 @@
+## Line Actions 0.5.1
+
+A small maintenance release on top of 0.5.0: multiline callouts keep your formatting, and plugin reloads no longer need a restart.
+
+- **Callouts keep their structure.** Converting a multiline selection to a callout now preserves list markers, task checkboxes, heading levels, and relative indentation. The type picker and type switching still work as before.
+- **Hot reload works.** Toggling the plugin or using a lifecycle-aware hot-reload tool now applies changes immediately; no full Obsidian restart needed.
+
+Includes all features from 0.5.0 below.
+
 ## Line Actions 0.5.0
 
 Adds two new interactions and fixes the line-start marker in tables.
@@ -6,6 +15,8 @@ Adds two new interactions and fixes the line-start marker in tables.
 - **Link input dialog.** Insert Markdown link opens a small form: selected text is prefilled, a URL on the clipboard is detected and prefilled, common protocols are validated, Enter inserts and Escape cancels. The cursor stays at the inserted link.
 - **Line-start marker rebuilt.** The marker is now a fixed floating badge positioned from DOM rectangles rather than a CodeMirror gutter marker. It no longer moves into table cells or blocks cell clicks when the cursor is inside a table.
 - **Badge restyled.** Compact semi-transparent card, better contrast against line numbers, and a decorative six-dot grip next to the marker (no action yet). Theme authors can override `--line-actions-badge-alpha`.
+- **Callout picker aligned.** Removed the partially rendered color dots so every type starts with its icon and the two columns line up.
+- **No more text overlap.** The line-start toolbar is anchored to the line's visible edges, with a new **Toolbar text gap** setting (slider or number input, 0–24 px, default 8).
 - **Stable gutter.** Spacing and width tuned so hovering a heading no longer shifts the editor's left edge.
 
 Includes all features from 0.4.0 below.

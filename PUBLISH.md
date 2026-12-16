@@ -1,4 +1,4 @@
-# Line Actions 0.5.0 发布指南
+# Line Actions 0.5.1 发布指南
 
 这份指南按你的实际流程写：**我准备文件 → 你在 GitHub Desktop 提交并推送 → 你在网页创建 Release → 社区目录自动同步**。全程不需要命令行。
 
@@ -6,27 +6,27 @@
 
 - 插件 ID：`line-actions`
 - 插件名称：`Line Actions`
-- 版本：`0.5.0`
+- 版本：`0.5.1`
 - 仓库：`https://github.com/ichris007/line-actions`
-- Release Tag：`0.5.0` —— **不要**写成 `v0.5.0`
-- Release 标题：`0.5.0`
+- Release Tag：`0.5.1` —— **不要**写成 `v0.5.1`
+- Release 标题：`0.5.1`
 - 最低 Obsidian 版本：`1.8.0`
 - 平台：仅桌面端
 
 **发布说明文件**（可直接整份复制到 Release Description）：
 
 ```text
-/Users/chris/WorkBuddy/Obsidian/2026-12-12-2334-行首快捷操作评估/output/line-actions/GitHub_Release_0.5.0_中英文.md
+/Users/chris/WorkBuddy/Obsidian/2026-12-12-2334-行首快捷操作评估/output/line-actions/GitHub_Release_0.5.1_中英文.md
 ```
 
-如果你只想贴英文，用同目录的 `RELEASE_NOTES.md` 里 0.5.0 那一段。
+这是 0.5.0 之后的补丁更新，Release Note 只写本次两项改动（多行标注块保留格式、热重载支持），对比基准 `0.5.0...0.5.1`。如果你只想贴英文，用同目录的 `RELEASE_NOTES.md` 里 0.5.1 那一段。
 
 ## 1. 已经替你做完的检查
 
 - `npm run build` 通过（TypeScript 检查 + 打包）。
-- 版本号已统一到 0.5.0：`manifest.json`、`package.json`、`package-lock.json`、`versions.json`。
-- `versions.json` 已修正：0.4.0 与 0.5.0 都记录最低版本 `1.8.0`。
-- 中英文 README、CHANGELOG、RELEASE_NOTES、本发布指南均已更新到 0.5.0。
+- 版本号已统一到 0.5.1：`manifest.json`、`package.json`、`package-lock.json`、`versions.json`。
+- `versions.json` 已新增 `0.5.1: 1.8.0`；0.4.0 / 0.5.0 / 0.5.1 都记录最低版本 `1.8.0`。
+- 中英文 README、CHANGELOG、RELEASE_NOTES、本发布指南均已更新到 0.5.1。
 - 主目录与 `github-repo/` 的交付文件已核对一致。
 
 ## 2. 准备要上传的文件
@@ -55,7 +55,7 @@
 
 注意：
 
-- `main.js` 已在目录里，但 `.gitignore` 会把它排除在 Git 仓库之外。这是官方推荐做法：**main.js 不提交进 Git，只作为 GitHub Release 附件上传**。别把它从本地删掉，创建 Release 时要用。
+- `main.js` 已在目录里。**无论它是否提交进 Git，创建 Release 时都必须把它作为附件上传**；别把它从本地删掉。当前 `github-repo/.gitignore` 没有忽略 `main.js`，所以复制后会跟其它文件一起出现在 GitHub Desktop 的变更里——提交它也没问题。只有一点要记住：Release 附件必须是这份 0.5.1 构建产物。
 - macOS 显示隐藏文件：`Command + Shift + .`。
 
 ## 3. 用 GitHub Desktop 提交代码
@@ -74,10 +74,10 @@
    - `README.md`、`README_ZH.md`
    - `CHANGELOG.md`、`RELEASE_NOTES.md`、`PUBLISH.md`
    - `community-plugin-entry.json`
-   - `src/`（尤其是新增的 `src/quickInputs.ts`，以及 `gutter.ts`、`actions.ts`、`blockText.ts`、`i18n.ts` 等）
+   - `src/`（本次改动集中在 `gutter.ts`、`main.ts`、`blockText.ts`；0.5.0 新增的 `quickInputs.ts` 也在）
 6. Summary 填：
    ```text
-   Line Actions 0.5.0: callout type picker, link input dialog, floating line-start badge
+   Line Actions 0.5.1: preserve formatting in multiline callouts, support hot reload
    ```
 7. 点 `Commit to main`，再点 `Push origin`。
 
@@ -88,16 +88,16 @@
    https://github.com/ichris007/line-actions
    ```
 2. 右侧 `Releases` → `Create a new release`。
-3. `Choose a tag` 输入 `0.5.0`（**不要带 v**）。
-4. Release title 填 `0.5.0`。
-5. Description 整份复制 `GitHub_Release_0.5.0_中英文.md` 的内容；只要英文就复制 `RELEASE_NOTES.md` 的 0.5.0 段。
-6. `Attach assets` 上传三个文件（都从 `github-repo/` 里取，确保是 0.5.0 构建产物）：
+3. `Choose a tag` 输入 `0.5.1`（**不要带 v**）。
+4. Release title 填 `0.5.1`。
+5. Description 整份复制 `GitHub_Release_0.5.1_中英文.md` 的内容；只要英文就复制 `RELEASE_NOTES.md` 的 0.5.1 段。
+6. `Attach assets` 上传三个文件（都从 `github-repo/` 里取，确保是 0.5.1 构建产物）：
    ```text
    main.js
    manifest.json
    styles.css
    ```
-   上传前可右键文件 → 快速查看，确认 `manifest.json` 里 `"version": "0.5.0"`。
+   上传前可右键文件 → 快速查看，确认 `manifest.json` 里 `"version": "0.5.1"`。
 7. 点 `Publish release`。
 
 ## 5. 确认社区目录版本更新
@@ -108,8 +108,8 @@
    ```text
    https://github.com/ichris007/line-actions
    ```
-4. 若页面要求确认版本号，填 `0.5.0`。
-5. 用户更新后需重载 Obsidian；新安装用户最低要 Obsidian `1.8.0`。
+4. 若页面要求确认版本号，填 `0.5.1`。
+5. 0.5.1 已支持热重载：用户在设置里关闭再启用插件（或用走生命周期的重载工具）即可生效，无需完全重启。若用户用的是只替换 `main.js` 的热重载工具，则仍需重启一次；新安装用户最低要 Obsidian `1.8.0`。
 
 ## 6. 不需要处理的审核项
 

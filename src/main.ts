@@ -10,8 +10,9 @@ import {
   setIcon,
   type Command,
   type Editor,
+  type SliderComponent,
 } from "obsidian";
-import { createLineActionsExtension } from "./gutter";
+import { createLineActionsExtension, disposeBadge } from "./gutter";
 import { closeToolbar, openToolbar } from "./toolbar";
 import {
   closeSelectionPanel,
@@ -34,8 +35,11 @@ import {
   BLOCK_ACTION_IDS,
   DEFAULT_SETTINGS,
   DEFAULT_HOVER_EXPAND_DELAY,
+  DEFAULT_TOOLBAR_GAP,
   HOVER_EXPAND_DELAY_MAX,
   HOVER_EXPAND_DELAY_MIN,
+  TOOLBAR_GAP_MAX,
+  TOOLBAR_GAP_MIN,
   migrateSettings,
   type CommandDisplayMode,
   type CommandType,
@@ -57,11 +61,14 @@ export default class LineActionsPlugin extends Plugin {
     this.registerEditorExtension(createSelectionExtension(this));
     this.addSettingTab(new LineActionsSettingTab(this.app, this));
     this.registerPaletteCommands();
+    // 插件禁用/重载后，让已打开的编辑器重新应用扩展配置（含行首浮层 ViewPlugin）。
+    this.app.workspace.onLayoutReady(() => this.app.workspace.updateOptions());
   }
 
   onunload(): void {
     closeToolbar();
     closeSelectionPanel();
+    disposeBadge();
   }
 
   async loadSettings(): Promise<void> {
@@ -293,6 +300,54 @@ class LineActionsSettingTab extends PluginSettingTab {
               await this.plugin.saveSettings();
             }),
         );
+      },
+    });
+    // 工具条与文字间距（滑块 + 数字输入）
+    this.row(rows, {
+      title: t("setToolbarGap"),
+      desc: t("descToolbarGap"),
+      fill: (control) => {
+        const current = (): number => {
+          const value = this.plugin.settings.toolbarGap;
+          return typeof value === "number" && Number.isFinite(value)
+            ? Math.min(TOOLBAR_GAP_MAX, Math.max(TOOLBAR_GAP_MIN, value))
+            : DEFAULT_TOOLBAR_GAP;
+        };
+        let sliderComponent: SliderComponent | null = null;
+        const numberInput = control.createEl("input", {
+          type: "number",
+          cls: "la-gap-number",
+        });
+        numberInput.min = String(TOOLBAR_GAP_MIN);
+        numberInput.max = String(TOOLBAR_GAP_MAX);
+        numberInput.step = "1";
+        numberInput.value = String(current());
+
+        const apply = async (raw: number, syncSlider: boolean): Promise<void> => {
+          if (!Number.isFinite(raw)) {
+            numberInput.value = String(current());
+            return;
+          }
+          const value = Math.min(TOOLBAR_GAP_MAX, Math.max(TOOLBAR_GAP_MIN, Math.round(raw)));
+          this.plugin.settings.toolbarGap = value;
+          numberInput.value = String(value);
+          if (syncSlider) sliderComponent?.setValue(value);
+          await this.plugin.saveSettings();
+        };
+
+        new Setting(control).addSlider((slider) => {
+          sliderComponent = slider;
+          slider
+            .setLimits(TOOLBAR_GAP_MIN, TOOLBAR_GAP_MAX, 1)
+            .setValue(current())
+            .setDynamicTooltip()
+            .onChange((value) => {
+              void apply(value, false);
+            });
+        });
+        numberInput.addEventListener("change", () => {
+          void apply(Number(numberInput.value), true);
+        });
       },
     });
     // 行首工具栏布局

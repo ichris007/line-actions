@@ -1,11 +1,20 @@
 # Changelog
 
+## 0.5.1
+
+- Multiline **Callout** conversion now preserves the selection's existing structure: list markers, task checkboxes, heading levels, and relative indentation are kept inside the callout instead of being stripped to plain text. Non-text first lines (lists, tasks, headings, code fences) put the `[!type]` marker on its own line so the list semantics stay intact. Switching the type of an existing callout still works.
+- Added hot-reload support: turning the plugin off and back on, or using a lifecycle-aware hot-reload tool, now applies changes immediately without a full Obsidian restart. The line-start badge DOM and listeners are disposed in `onunload()`, and `onLayoutReady()` calls `workspace.updateOptions()` to reconfigure already-open editors. Tools that replace `main.js` without triggering Obsidian's plugin lifecycle still require a restart.
+- Updated both READMEs to document structure-preserving callout conversion and the hot-reload behavior.
+- Set the plugin version to 0.5.1.
+
 ## 0.5.0
 
 - Added a type picker for **Insert callout**: the command now opens a list of all 13 Obsidian callout types (Note, Summary, Info, Todo, Tip, Success, Question, Warning, Failure, Danger, Error, Example, Quote) and inserts the chosen type directly, with a trailing empty quote line.
 - Added the same type picker to the multiline **Callout** block command. Choosing a type converts the whole selection to that callout and can switch the type of an existing callout. Use **Clear block format** to remove a callout — the old "apply again to remove" toggle no longer applies.
 - Added a link input dialog for **Insert Markdown link** (also used by the selection-format **Link** command): selected text is prefilled as the link text; with no selection you can enter both text and URL; a URL on the clipboard is prefilled automatically. `https://`, `http://`, `mailto:`, `tel:`, `ftp://`, and `obsidian://` are accepted, incomplete addresses prompt you to add a protocol, Enter confirms, Escape cancels, and the cursor is left at the inserted link.
 - Added a decorative six-dot grip next to the line-start marker. It is visual only and has no action yet.
+- Removed the color-dot marker from the callout type picker; every row now starts with its icon so the two columns align.
+- Reanchored the line-start toolbar to the line's visible top / bottom edges instead of the mouse pointer, so it no longer covers text. Added a **Toolbar text gap** setting (slider + number input, 0–24 px, default 8) for the space above or below the line.
 - Added a `--line-actions-badge-alpha` theme variable to control the line-start badge background opacity (default `92%`; `100%` is fully opaque).
 - Rebuilt the line-start marker as a fixed floating badge positioned from DOM rectangles instead of a CodeMirror gutter marker. The gutter now only keeps an invisible spacer for layout. This prevents the marker from appearing inside table cells when the cursor is in a table, and stops it from intercepting cell clicks.
 - Restyled the badge as a compact semi-transparent card with a border and subtle shadow; removed the button's separate box, improved marker contrast, and refined the grip dots.

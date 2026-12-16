@@ -5,7 +5,7 @@ import type LineActionsPlugin from "./main";
 import { executeCommand } from "./actions";
 import { t, resolveCommandTitle, resolveCategoryLabel } from "./i18n";
 import type { CommandCategory, CustomCommand, ToolbarPosition } from "./settings";
-import { shouldShowInsertDivider } from "./settings";
+import { DEFAULT_TOOLBAR_GAP, shouldShowInsertDivider } from "./settings";
 
 let activeToolbar: HTMLElement | null = null;
 let activeCleanup: (() => void) | null = null;
@@ -52,30 +52,56 @@ function cancelHoverClose(): void {
   }
 }
 
+/** 以当前行的可视上下边界为锚点；取不到时用鼠标位置兜底（避免工具条压住正文） */
+function lineAnchorBounds(
+  view: EditorView,
+  from: number,
+  event: MouseEvent,
+): { top: number; bottom: number } {
+  try {
+    const coords = view.coordsAtPos(from);
+    if (
+      coords &&
+      Number.isFinite(coords.top) &&
+      Number.isFinite(coords.bottom) &&
+      coords.bottom > coords.top
+    ) {
+      return { top: coords.top, bottom: coords.bottom };
+    }
+  } catch {
+    // 渲染块等特殊情况取不到坐标，走下面的鼠标兜底
+  }
+  return { top: event.clientY - 10, bottom: event.clientY + 10 };
+}
+
 function placeToolbar(
   toolbar: HTMLElement,
   event: MouseEvent,
   position: ToolbarPosition,
+  view: EditorView,
+  from: number,
+  verticalGap: number,
 ): void {
   const margin = 6;
-  const gap = 6;
+  const horizontalGap = 6;
   const rect = toolbar.getBoundingClientRect();
   // 横向：右侧放不下就翻到左侧
-  let x = event.clientX + gap;
+  let x = event.clientX + horizontalGap;
   if (x + rect.width > window.innerWidth - margin) {
-    x = event.clientX - rect.width - gap;
+    x = event.clientX - rect.width - horizontalGap;
   }
   if (x < margin) x = margin;
 
-  // 纵向：按设置放在行的上方或下方，空间不够时翻到另一侧
+  // 纵向：按行的可视边界放置，空间不够时翻到另一侧
+  const anchor = lineAnchorBounds(view, from, event);
   let y: number;
   if (position === "above") {
-    y = event.clientY - rect.height - gap;
-    if (y < margin) y = event.clientY + gap;
+    y = anchor.top - rect.height - verticalGap;
+    if (y < margin) y = anchor.bottom + verticalGap;
   } else {
-    y = event.clientY + gap;
+    y = anchor.bottom + verticalGap;
     if (y + rect.height > window.innerHeight - margin) {
-      y = event.clientY - rect.height - gap;
+      y = anchor.top - rect.height - verticalGap;
     }
   }
   if (y < margin) y = margin;
@@ -266,7 +292,14 @@ export function openToolbar(
     buttons.push(settingsBtn);
     toolbar.appendChild(settingsBtn);
 
-    placeToolbar(toolbar, event, plugin.settings.toolbarPosition);
+    placeToolbar(
+      toolbar,
+      event,
+      plugin.settings.toolbarPosition,
+      view,
+      from,
+      plugin.settings.toolbarGap ?? DEFAULT_TOOLBAR_GAP,
+    );
     if (!hoverMode || !initialRender) buttons[0]?.focus();
     initialRender = false;
   };
@@ -352,7 +385,14 @@ export function openToolbar(
     buttons.push(settingsBtn);
     toolbar.appendChild(settingsBtn);
 
-    placeToolbar(toolbar, event, plugin.settings.toolbarPosition);
+    placeToolbar(
+      toolbar,
+      event,
+      plugin.settings.toolbarPosition,
+      view,
+      from,
+      plugin.settings.toolbarGap ?? DEFAULT_TOOLBAR_GAP,
+    );
     buttons[0]?.focus();
   };
 
@@ -415,7 +455,14 @@ export function openToolbar(
     toolbar.appendChild(commandsRow);
     fillTwoRowCommands(current);
 
-    placeToolbar(toolbar, event, plugin.settings.toolbarPosition);
+    placeToolbar(
+      toolbar,
+      event,
+      plugin.settings.toolbarPosition,
+      view,
+      from,
+      plugin.settings.toolbarGap ?? DEFAULT_TOOLBAR_GAP,
+    );
     if (!hoverMode || !initialRender) buttons[0]?.focus();
     initialRender = false;
   };

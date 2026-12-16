@@ -50,6 +50,8 @@ export interface CommandCategory {
 
 export interface LineActionsSettings {
   toolbarPosition: ToolbarPosition;
+  /** 工具条与当前行文字的垂直间距（像素），上方/下方共用 */
+  toolbarGap: number;
   triggerMode: TriggerMode;
   submenuMode: SubmenuMode;
   /** 行首工具条布局：单行（默认）/ 双行（上分类下命令） */
@@ -74,6 +76,11 @@ export interface LineActionsSettings {
 export const DEFAULT_HOVER_EXPAND_DELAY = 450;
 export const HOVER_EXPAND_DELAY_MIN = 200;
 export const HOVER_EXPAND_DELAY_MAX = 1200;
+
+/** 工具条与正文的间距默认值与可调范围（像素） */
+export const DEFAULT_TOOLBAR_GAP = 8;
+export const TOOLBAR_GAP_MIN = 0;
+export const TOOLBAR_GAP_MAX = 24;
 
 /** 当前配置版本：v2 新增 H4-H6 与插入类命令；v3 新增"插入图片"；v4 精简重复/无效命令；v5 归位 h1-h6 顺序；v6 新增选区格式分类与选中即弹设置；v7 新增多行处理分类；v8 新增缩进行首对齐与标题升降级命令；v9 新增格式刷/撤销/重做并统一插入类图标；v10 统一多处命令图标；v11 移除格式刷命令；v12 插入分类行内/块操作分组排序；v13 新增插入任务；v14 新增脚注与注释 */
 const CURRENT_SCHEMA_VERSION = 14;
@@ -196,6 +203,7 @@ export type BlockActionId =
 /** 旧版固定配置结构，仅用于迁移 */
 interface LegacySettings {
   toolbarPosition?: ToolbarPosition;
+  toolbarGap?: number;
   triggerMode?: TriggerMode;
   submenuMode?: SubmenuMode;
   commandDisplayMode?: CommandDisplayMode;
@@ -553,8 +561,13 @@ function applyV12InsertOrder(categories: CommandCategory[]): CommandCategory[] {
 export function migrateSettings(data: unknown): LineActionsSettings {
   const obj = (data ?? {}) as Partial<LineActionsSettings> & LegacySettings;
   const rawDelay = obj.hoverExpandDelay ?? DEFAULT_HOVER_EXPAND_DELAY;
+  const rawGap = obj.toolbarGap ?? DEFAULT_TOOLBAR_GAP;
   const base: Omit<LineActionsSettings, "categories" | "schemaVersion"> = {
     toolbarPosition: obj.toolbarPosition ?? "below",
+    toolbarGap:
+      typeof rawGap === "number" && Number.isFinite(rawGap)
+        ? Math.min(TOOLBAR_GAP_MAX, Math.max(TOOLBAR_GAP_MIN, Math.round(rawGap)))
+        : DEFAULT_TOOLBAR_GAP,
     triggerMode: obj.triggerMode ?? "click",
     submenuMode: obj.submenuMode ?? "click",
     toolbarLayout: obj.toolbarLayout === "double" ? "double" : "single",
@@ -662,6 +675,7 @@ export function migrateSettings(data: unknown): LineActionsSettings {
 
 export const DEFAULT_SETTINGS: LineActionsSettings = {
   toolbarPosition: "below",
+  toolbarGap: DEFAULT_TOOLBAR_GAP,
   triggerMode: "click",
   submenuMode: "click",
   toolbarLayout: "single",

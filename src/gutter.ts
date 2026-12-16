@@ -114,6 +114,17 @@ function hideBadge(): void {
   badgeFrom = null;
 }
 
+/**
+ * 插件卸载时彻底清理行首浮层：移除 DOM 并重置所有单例引用。
+ * badge 上的 click/mouseenter 监听闭包捕获了插件实例，若复用旧 DOM，
+ * 热重载后会继续指向旧实例。清理后下次启用会重建全新的 badge 与监听。
+ */
+export function disposeBadge(): void {
+  hideBadge();
+  badgeEl?.remove();
+  badgeEl = null;
+}
+
 function ensureBadge(plugin: LineActionsPlugin): HTMLElement {
   if (badgeEl) return badgeEl;
 

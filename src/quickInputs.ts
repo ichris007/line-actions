@@ -164,8 +164,6 @@ export function openCalloutPicker(view: EditorView, from: number, to?: number): 
     const list = popup.createDiv({ cls: "line-actions-popover-list" });
     for (const type of CALLOUT_TYPES) {
       const row = list.createDiv({ cls: "line-actions-popover-item" });
-      const dot = row.createSpan({ cls: "line-actions-popover-dot" });
-      dot.style.backgroundColor = `rgb(var(--callout-${type.id}, 128 128 128))`;
       setIcon(row.createSpan({ cls: "line-actions-popover-icon" }), type.icon);
       row.createSpan({
         cls: "line-actions-popover-label",

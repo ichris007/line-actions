@@ -73,6 +73,9 @@ const ZH = {
     "仅在二级菜单为「悬停分类显示」时生效：鼠标停在分类上多久才展开子菜单。调大可避免划过时误展开。",
   setToolbarPos: "工具条显示位置",
   descToolbarPos: "点击行首图标后，工具条出现在当前行的上方还是下方。",
+  setToolbarGap: "工具条与文字间距",
+  descToolbarGap:
+    "工具条在行上方或下方弹出时，与正文之间保留的空隙（像素）。拖动滑块或输入数字调整，0 表示紧贴文字。",
   optBelow: "行下方",
   optAbove: "行上方",
   setLocale: "插件语言",
@@ -290,6 +293,9 @@ const EN: I18nDict = {
     "Only applies when the second level is set to hover: how long the mouse must rest on a category before expanding. Increase to avoid accidental expansion when passing over.",
   setToolbarPos: "Toolbar position",
   descToolbarPos: "Whether the toolbar appears above or below the current line after clicking the icon.",
+  setToolbarGap: "Toolbar text gap",
+  descToolbarGap:
+    "Space in pixels between the toolbar and the text when it opens above or below the line. Drag the slider or type a number; 0 keeps it flush.",
   optBelow: "Below line",
   optAbove: "Above line",
   setLocale: "Plugin language",

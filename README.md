@@ -6,14 +6,21 @@ Line Actions is an Obsidian plugin with two fast formatting entry points: a line
 
 ## Demo
 
-![Line Actions demo](./screenshot/line-actions-1.gif)
-
-↑ The GIF shows the in-editor selection toolbar, along with the category and command menus.
-
 ![Line Actions demo](./screenshot/line-actions.gif)
 
-↑ The GIF shows the line-start marker, the category toolbar, and the command menu.
+The GIF shows the line-start marker, the category toolbar, and the command menu.
 
+## Screenshots
+
+Category toolbar:
+
+![Line Actions category toolbar](./screenshot/line-actions_1.jpg)
+
+Format commands:
+
+![Line Actions format commands](./screenshot/line-actions_2.jpg)
+
+The red arrows in the screenshots point to the line-start marker.
 
 ## Features
 
@@ -39,7 +46,7 @@ Line Actions is an Obsidian plugin with two fast formatting entry points: a line
 
 - Insert category: cursor-position inserts first (date, time, wikilink, embed, Markdown link, tag, image/attachment, task, footnote), then whole-line/block inserts (code block, callout, horizontal rule, table, math block), separated by a vertical divider.
 - **Insert callout** opens a list of all 13 Obsidian callout types; choose one to insert it directly. The block ends with an empty quote line so you can keep writing inside it.
-- Multiline block commands on a selection: bullet / numbered / task lists, code block, callout, quote, remove empty lines, and clear block format. The **callout** command opens the same type list; choosing a type converts the whole selection and can switch the type of an existing callout. Use "Clear block format" to remove a callout.
+- Multiline block commands on a selection: bullet / numbered / task lists, code block, callout, quote, remove empty lines, and clear block format. The **callout** command opens the same type list; choosing a type converts the whole selection and can switch the type of an existing callout. Lists, task markers, heading levels, and relative indentation inside the selection are preserved. Use "Clear block format" to remove a callout.
 - Multiline indentation: increase / decrease indent (preserves relative nesting) and align to left (ignores nesting).
 - Heading level commands in Adjust: promote / demote every heading in the selection. Also swap the current line with the line above or below.
 - Undo and Redo commands in Edit.
@@ -48,7 +55,8 @@ Line Actions is an Obsidian plugin with two fast formatting entry points: a line
 
 - English and Chinese interfaces; the default language follows the system language.
 - Command palette commands: open plugin settings, open the toolbar at the current cursor, and open the formatting panel for the current selection. Bind a hotkey to "Open toolbar at cursor" to open it where you are typing without moving the mouse to the line start.
-- Configurable toolbar position, layout, menu trigger modes, command display, hover delay, and selection toolbar options.
+- Configurable toolbar position, text gap, layout, menu trigger modes, command display, hover delay, and selection toolbar options.
+- Toggling the plugin off and back on (or a hot-reload tool that goes through Obsidian's plugin lifecycle) applies changes immediately without a full restart. A tool that only replaces `main.js` still requires restarting Obsidian.
 
 ## Installation
 
@@ -74,11 +82,11 @@ Manual installation:
 5. Select text in Live Preview to open the selection panel, then click a wrap format directly or "More commands" to use any configured command. You can also select with **Shift + arrow keys**; the panel opens when you release the arrow key.
 6. Choose **Insert callout** or the **callout** multiline action, then pick a type from the list. Choose **Insert Markdown link** to enter or confirm a URL; Enter inserts it and Escape cancels.
 
-The **General** tab of the plugin settings controls toolbar position, layout, menu triggers, command display, hover delay, and language. The **Commands** tab manages all categories and commands. The **About** tab shows plugin information, version, GitHub link, and author information.
+The **General** tab of the plugin settings controls toolbar position, text gap, layout, menu triggers, command display, hover delay, and language. The **Commands** tab manages all categories and commands. The **About** tab shows plugin information, version, GitHub link, and author information.
 
 ## Settings
 
-- **General**: language; a Line-start toolbar group (position, layout, first- and second-level triggers, command display, hover expand delay); and selection toolbar options.
+- **General**: language; a Line-start toolbar group (position, text gap with a slider and number input, layout, first- and second-level triggers, command display, hover expand delay); and selection toolbar options.
 - **Commands**: custom categories and commands, including built-in actions, prefixes, inserted text, code blocks, wrap formats, multiline blocks, and Obsidian commands.
 - **About**: plugin introduction, version information, GitHub link, and author information.
 

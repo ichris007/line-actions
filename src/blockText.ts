@@ -77,20 +77,50 @@ function calloutLines(lines: string[]): string {
 }
 
 /**
+ * 剥掉一层已有的 callout 标记或引用前缀，保留其后全部内容
+ * （列表符号、任务标记、标题级别、嵌套缩进等）。
+ * 这样把已是 callout/引用的选区切换类型时，内部格式与嵌套关系不会被破坏。
+ */
+function stripOneQuoteLevel(line: string): string {
+  const { indent, body } = splitIndent(line);
+  const withoutCallout = body.replace(/^>\s*\[![^\]]+\][+-]?\s*/, "");
+  const withoutQuote = withoutCallout.replace(/^>\s?/, "");
+  return indent + withoutQuote;
+}
+
+/** 首行能否作为 callout 标题：空行、普通文本行可以；列表/任务/标题/引用/代码围栏不行 */
+function canBeCalloutTitle(line: string): boolean {
+  const { body } = splitIndent(line);
+  if (body.length === 0) return true;
+  if (FENCE_RE.test(body)) return false;
+  return !LEADING_MARK_RE.test(body);
+}
+
+/**
  * 多行选区 → 指定类型的 callout（始终套用所选类型，不做 toggle 取消）。
- * 与 calloutLines 的区别：首行空行也会生成 `[!type]` 标题，避免转换后不成为 callout。
+ *
+ * 与 calloutLines 的区别：
+ * - 首行空行也会生成 `[!type]` 标题，避免转换后不成为 callout；
+ * - 不再剥离各行原有的列表/任务/标题标记与嵌套缩进，只整体包一层引用，
+ *   从而保留选区的嵌套结构与原有格式；
+ * - 仅剥一层已有的 callout/引用前缀，用于把现有 callout 切换成别的类型。
+ * - 首行是纯文本时作为标题；若是列表/任务等结构化行，则 `[!type]` 独占一行，
+ *   避免把列表项抽成标题而破坏其列表语义。
  */
 export function calloutLinesWithType(lines: string[], type: string): string {
-  return lines
-    .map((line, index) => {
-      const { indent, body } = splitIndent(line);
-      if (body.length === 0) return index === 0 ? `> [!${type}]` : ">";
-      // 先剥离已有块标记（含其他类型的 callout），再统一套当前所选类型
-      const clean = body.replace(LEADING_MARK_RE, "");
-      // 引用标记固定在行首、缩进放到 > 之后，避免 Tab 缩进让 callout 断裂
-      return index === 0 ? `> [!${type}] ${indent}${clean}` : `> ${indent}${clean}`;
-    })
-    .join("\n");
+  if (lines.length === 0) return "";
+  const bodies = lines.map(stripOneQuoteLevel);
+  const title = `> [!${type}]`;
+  const titleFirst = canBeCalloutTitle(bodies[0] ?? "");
+
+  // 引用标记固定在行首、缩进放在 > 之后，避免 Tab 缩进让 callout 断裂
+  const bodyLines = bodies.map((body) => (body.length === 0 ? ">" : `> ${body}`));
+  if (titleFirst) {
+    const first = bodies[0] ?? "";
+    bodyLines[0] = first.length === 0 ? title : `${title} ${first}`;
+    return bodyLines.join("\n");
+  }
+  return [title, ...bodyLines].join("\n");
 }
 
 /** 代码块：整块用 ``` 包裹；已是围栏块则解开 */
