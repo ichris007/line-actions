@@ -1,116 +1,208 @@
 # Line Actions
 
-[English](./README.md) | [中文](./README_ZH.md)
+[English](./README.md) | [简体中文](./README_ZH.md)
 
-Line Actions is an Obsidian plugin with two fast formatting entry points: a line-start marker that opens a toolbar for the current line, and a selection panel that formats the text you select. Both entry points can reach every configured command.
+**Your actions, right where you write.**
 
-## Demo
+Line Actions is a contextual action system for Obsidian. It brings editing commands closer to the content you're working on through two complementary entry points: a **line-start toolbar** for the current line and a **selection toolbar** for selected text and multiline blocks. Instead of a fixed set of buttons, you organize the categories, commands, and appearance yourself.
 
-![Line Actions demo](./screenshot/line-actions.gif)
+![Line Actions demo](./screenshot/line-actions-demo.gif)
 
-The GIF shows the line-start marker, the category toolbar, and the command menu.
+[Install from Obsidian Community Plugins](https://community.obsidian.md/plugins/line-actions) · [GitHub repository](https://github.com/ichris007/line-actions) · [Report an issue](https://github.com/ichris007/line-actions/issues)
 
-## Screenshots
+## 1 Why Line Actions?
 
-Category toolbar:
+Editing actions are often scattered across shortcuts, the command palette, menus, and different corners of the editor. Line Actions gives them a consistent, configurable home next to the content they affect.
 
-![Line Actions category toolbar](./screenshot/line-actions_1.jpg)
+- **Contextual** — access actions from the current line or selected text.
+- **Customizable** — organize your own categories, commands, icons, and toolbar layout.
+- **Extensible** — combine built-in actions, custom text and formatting commands, and native Obsidian commands.
+- **Efficient** — reduce repeated menu navigation and keep common actions close to your writing.
 
-Format commands:
+It is deliberately not another Notion-style toolbar, markdown formatter, or selection menu. Its difference is two contextual entry points over one configurable command system — working on characters, lines, and blocks.
 
-![Line Actions format commands](./screenshot/line-actions_2.jpg)
+## 2 Two contextual entry points
 
-The red arrows in the screenshots point to the line-start marker.
+### 2.1 Line-start toolbar
 
-## Features
+A marker appears at the start of the current line, reflecting its type — text, heading, quote, list, task, code, table, or callout — and opening a nearby toolbar for that line. Click the marker, or run **Open toolbar at cursor** from the command palette or a hotkey to open it where you are typing without moving the mouse back to the line start.
 
-### Line-start toolbar
+![Line-start toolbar](./screenshot/line-toolbar.png)
 
-- A marker at the start of each line reflects its type: text, heading, quote, list, task, code, table, callout, and more. It stays visible, so the toolbar is always one click away.
-- The marker is a small, compact floating badge above the gutter. A subtle six-dot grip next to it is a decorative placeholder for future block dragging; it has no action today. The badge background is semi-transparent so it stays readable over line numbers — theme authors can override `--line-actions-badge-alpha` in a CSS snippet (default `92%`; `100%` is fully opaque).
-- Open the toolbar above or below the line, in a single row (categories, then commands) or a double row (categories on top, the selected category's commands below, matching the selection panel). Defaults are above the line and double-row.
-- Six built-in categories: Format, Adjust, Edit, Insert, Selection format, and Multiline blocks. You can also create, edit, enable, and disable your own categories and commands.
-- Reorder categories and commands by dragging their grip in the Commands tab (arrow keys also work). Dividers between commands are movable layout elements you can add, move, or delete; several built-in categories come with default dividers. "Restore default order" re-sorts everything to the built-in order while keeping custom items.
-- Supports built-in formatting actions, line prefixes, text insertion, code blocks, Obsidian commands, wrap formats, and multiline-block commands.
-- Includes an icon picker and a searchable Obsidian command picker.
-- Global command display setting: show command buttons as icons or as text in both the line-start toolbar and the selection panel.
-- Configurable hover/click triggers for both menu levels and the hover expand delay. First-level menus default to showing icons on hover.
+You can configure:
 
-### Selection panel
+- Toolbar position: above or below the current line.
+- Layout: single-row or double-row.
+- First- and second-level menu triggers: hover or click.
+- Hover expansion delay.
+- Command appearance: icons or text.
+- Spacing between the toolbar and the current line.
 
-- Select text in Live Preview and the panel opens automatically, or make it appear via a small button. Holding **Shift + an arrow key** also opens it as soon as you stop selecting.
-- **Double-click** in the editor: double-clicking text keeps the normal selection-toolbar behavior; double-clicking an empty spot (empty line, end of line, indentation) opens the toolbar for that line instead. This works in code blocks, tables, and embeds as well, and can be turned off in settings.
-- Wrap formats: bold, italic, strikethrough, highlight, inline code, link, comment (`%%...%%`), and clear formatting. Wraps stack, and applying the same one again removes it.
-- **Insert Markdown link** (external link) opens a small input: when text is selected, it is filled in as the link text; with no selection you can type both the link text and the URL. A URL on the clipboard is filled in automatically. Common protocols are supported (`https://`, `http://`, `mailto:`, `tel:`, and more) and incomplete addresses prompt you to add a protocol. Enter confirms, Escape cancels, and the cursor stays at the inserted link.
-- The panel's first row is configurable: flag any command with **Show in selection toolbar** to pin it there. The default formatting commands come first, then a divider, then the commands you added. At most N commands are shown (default 8, adjustable); a **▸** button expands the rest in place. Toggle the flag from the command editor or from the small eye button at the end of each command row in the Commands tab.
-- The panel's **More** button switches across all enabled categories, so every configured command is available for the selection.
+The single-row layout moves from a category to its commands in one row; the double-row layout keeps categories on the first row and shows the selected category's commands below.
 
-### Insert and block actions
+### 2.2 Selection toolbar
 
-- Insert category: cursor-position inserts first (date, time, wikilink, embed, Markdown link, tag, image/attachment, task, footnote), then whole-line/block inserts (code block, callout, horizontal rule, table, math block), separated by a vertical divider.
-- **Insert callout** opens a list of all 13 Obsidian callout types; choose one to insert it directly. The block ends with an empty quote line so you can keep writing inside it.
-- Multiline block commands on a selection: bullet / numbered / task lists, code block, callout, quote, remove empty lines, and clear block format. The **callout** command opens the same type list; choosing a type converts the whole selection and can switch the type of an existing callout. Lists, task markers, heading levels, and relative indentation inside the selection are preserved. Use "Clear block format" to remove a callout.
-- Multiline indentation: increase / decrease indent (preserves relative nesting) and align to left (ignores nesting).
-- Heading level commands in Adjust: promote / demote every heading in the selection. Also swap the current line with the line above or below.
-- Undo and Redo commands in Edit.
+Select text in Live Preview to open the selection panel automatically, or set it to appear through a small trigger button. You can also run **Open formatting panel for selected text** from the command palette or a hotkey.
 
-### General
+![Selection toolbar](./screenshot/selection-toolbar-1.png)
+![Selection toolbar](./screenshot/selection-toolbar-2.png)
 
-- English and Chinese interfaces; the default language follows the system language.
-- Command palette commands: open plugin settings, open the toolbar at the current cursor, and open the formatting panel for the current selection. Bind a hotkey to "Open toolbar at cursor" to open it where you are typing without moving the mouse to the line start.
-- Configurable toolbar position, text gap, layout, menu trigger modes, command display, hover delay, and selection toolbar options (selection panel enable/trigger, double-click to open the line toolbar, and the number of commands shown on the selection toolbar's first row).
-- Toggling the plugin off and back on (or a hot-reload tool that goes through Obsidian's plugin lifecycle) applies changes immediately without a full restart. A tool that only replaces `main.js` still requires restarting Obsidian.
+The selection toolbar gives quick access to text formatting and can also expose commands from your other enabled categories:
 
-## Installation
+- Pin frequently used commands to the first row with **Show in selection toolbar**.
+- Set how many commands appear in the first row; expand the rest in place.
+- Use **More** to browse commands across all enabled categories.
+- Choose whether the panel opens automatically on selection or through a trigger button.
 
-Install from the Obsidian Community Plugins directory after this plugin is approved:
+Double-click behavior is configurable: double-clicking text keeps the normal selection-toolbar behavior, while double-clicking an empty spot (empty line, line end, indentation) opens the line toolbar for that line — including inside code blocks, tables, and embeds. Turn this behavior off in settings if you prefer.
 
-1. Open **Settings > Community plugins**.
-2. Browse community plugins and search for **Line Actions**.
+When selecting with **Shift + arrow keys**, the selection panel opens after you finish the selection.
+
+## 3 What you can do?
+
+Line Actions ships with six built-in categories. Rename, reorder, enable, disable, or replace them with categories of your own.
+
+| Category | What it does |
+| --- | --- |
+| **Format** | Convert the current line to body text, headings (H1–H6), bullet / numbered / task lists, quotes, or inline code. |
+| **Adjust** | Indent or outdent the current line, change heading levels across a selection, or swap the current line with the one above or below. |
+| **Edit** | Copy, cut, or delete the current line, and undo or redo edits. |
+| **Insert** | Insert dates, times, wikilinks, embeds, Markdown links, tags, images/attachments, tasks, footnotes, code blocks, callouts, horizontal rules, tables, and math blocks. |
+| **Selection format** | Apply bold, italic, strikethrough, highlight, inline code, links, or comments to selected text, or clear formatting. |
+| **Multiline blocks** | Convert selected lines into lists, task lists, quotes, code blocks, or callouts; adjust indentation and heading levels; remove empty lines; or clear block formatting. |
+
+![Action categories and commands](./screenshot/action-categories.png)
+
+### 3.1 Text formatting
+
+The selection toolbar includes common Markdown formatting actions: bold, italic, and strikethrough; highlight and inline code; link and comment (`%%...%%`); and clear formatting.
+
+Wrap-format commands stack, and applying the same wrap format again removes it.
+
+The **Insert Markdown link** action opens a small input. If text is selected, it is used as the link text; otherwise you can type both text and URL. If the clipboard contains a URL, it is offered in the URL field. **Enter** inserts, **Escape** cancels, and the cursor stays at the inserted link.
+
+### 3.2 Inserting content
+
+The **Insert** category groups cursor-level insertions first (date, time, wikilink, embed, Markdown link, tag, image/attachment, task, footnote), followed by whole-line or block insertions (code block, callout, horizontal rule, table, math block), separated by a divider.
+
+Callout actions open a picker of Obsidian's supported callout types.
+
+## 4 Block editing
+
+Line Actions works on the lines a selection covers, not just on individual characters — a lightweight block-editing layer inside the Obsidian editor.
+
+- Convert selected lines to bullet, numbered, or task lists.
+- Wrap selected content in a quote, code block, or callout.
+- Increase or decrease indentation while preserving relative nesting.
+- Align selected lines to the left, removing their leading whitespace.
+- Promote or demote every heading in the selection.
+- Remove empty lines.
+- Clear block formatting.
+
+Callout conversion includes a type picker: create a callout from a selection or switch the type of an existing one. Where applicable, list and task markers, heading levels, and relative indentation are preserved.
+
+![Multiline block operations](./screenshot/multiline-operations.gif)
+
+## 5 Build your own action system
+
+### 5.1 Organize categories and commands
+
+In the **Commands** settings tab you can:
+
+- Create, rename, edit, and delete categories and commands.
+- Enable or disable categories and individual commands.
+- Drag by the grip to reorder them; keyboard arrow controls are also available.
+- Add, move, and remove dividers to group commands visually.
+- Restore the default order while keeping custom items.
+
+![Command configuration](./screenshot/command-settings.png)
+
+### 5.2 Command types
+
+A custom command can use any of the seven supported execution types:
+
+| Command type | Use |
+| --- | --- |
+| **Built-in action** | Run a Line Actions editing action, such as changing a line type or moving a line. |
+| **Prefix** | Add a configured prefix to the current line. |
+| **Insert text** | Insert custom text at the cursor or at the start of the hovered line. |
+| **Insert code block** | Insert a code block with optional language information. |
+| **Obsidian command** | Run a command registered by Obsidian or an installed plugin, selected through a searchable command picker. |
+| **Wrap format** | Wrap selected text using a template; `{{sel}}` is the selected-text placeholder. |
+| **Multiline block** | Apply a supported block operation to the lines covered by the selection. |
+
+Each command can have its own name and icon. The icon picker and searchable Obsidian command picker make it easier to build a toolbar that matches the way you work.
+
+### 5.3 Choose what appears in the selection toolbar
+
+The selection toolbar does not have to be limited to formatting buttons. Enable **Show in selection toolbar** for any command to pin it to the first row. Original formatting commands come first, then a divider, then the commands you added. Control how many commands are visible and expand the rest when needed, or toggle the flag from the eye button at the right end of each command row.
+
+## 6 Quick start
+
+1. Open a note in **Live Preview**.
+2. Hover a line and click its marker to open the line-start toolbar; pick a category, then a command.
+3. Select text to open the selection toolbar; click a wrap format directly or use **More** for any configured command.
+4. Try **double-clicking an empty spot** to open the line toolbar for that line.
+5. Open **Settings → Line Actions** to tailor categories, commands, and interaction behavior.
+
+These commands are also available in the command palette (bind hotkeys if you like): **Open plugin settings**, **Open toolbar at cursor**, and **Open formatting panel for selected text**.
+
+## 7 Installation
+
+### 7.1 Community Plugins
+
+1. Open **Settings → Community plugins**.
+2. Select **Browse** and search for **Line Actions**.
 3. Select **Install**, then **Enable**.
 
-Manual installation:
+[Open Line Actions in the Community Plugins directory](https://community.obsidian.md/plugins/line-actions)
 
-1. Download `main.js`, `manifest.json`, and `styles.css` from the GitHub release.
+### 7.2 Manual installation
+
+1. Download `main.js`, `manifest.json`, and `styles.css` from the [latest GitHub release](https://github.com/ichris007/line-actions/releases).
 2. Create the folder `<vault>/.obsidian/plugins/line-actions/`.
-3. Copy those three files into the folder.
+3. Copy the three files into that folder.
 4. Reload Obsidian and enable **Line Actions** under **Community plugins**.
 
-## Usage
+## 8 Settings at a glance
 
-1. In Live Preview, move the mouse over a line; a small marker appears at its start.
-2. Click the marker to open the toolbar (or use a hotkey bound to "Open toolbar at cursor" to open it at the cursor).
-3. In the single-row layout, select a category, then a command. In the double-row layout, click a category on the top row and its commands appear below.
-4. The settings button at the end of the toolbar opens the plugin settings.
-5. Select text in Live Preview to open the selection panel, then click a wrap format directly or **More** to use any configured command. You can also select with **Shift + arrow keys**; the panel opens when you release the arrow key.
-6. Choose **Insert callout** or the **callout** multiline action, then pick a type from the list. Choose **Insert Markdown link** to enter or confirm a URL; Enter inserts it and Escape cancels.
+| Settings tab | Main options |
+| --- | --- |
+| **General** | Language, toolbar position and spacing, layout, menu trigger modes, command display, hover delay, selection panel enablement and trigger, double-click behavior, and selection toolbar command limit. |
+| **Commands** | Categories, commands, command types, icons, ordering, dividers, enabled state, and selection-toolbar visibility. Restore default order, and drag by the grip to reorder. |
+| **About** | Plugin information, version, GitHub link, and author information. |
 
-The **General** tab of the plugin settings controls toolbar position, text gap, layout, menu triggers, command display, hover delay, double-click behavior, and language. The **Commands** tab manages all categories and commands (drag to reorder, add/move dividers, restore default order). The **About** tab shows plugin information, version, GitHub link, and author information.
+![General settings](./screenshot/general-settings.png)
 
-## Settings
+The interface is available in **English and Chinese**. By default the language follows your system language; you can also choose one in settings.
 
-- **General**: language; a Line-start toolbar group (position, text gap with a slider and number input, layout, first- and second-level triggers, command display, hover expand delay); and a Selection panel group (enable, trigger mode, double-click to show the line toolbar, and the selection toolbar command limit with a slider and number input).
-- **Commands**: custom categories and commands, including built-in actions, prefixes, inserted text, code blocks, wrap formats, multiline blocks, and Obsidian commands. Drag by the grip to reorder categories and commands, add/move/delete dividers, and use "Restore default order"; each command row has an eye button to toggle its presence in the selection toolbar.
-- **About**: plugin introduction, version information, GitHub link, and author information.
+## 9 Compatibility
 
-## Disclosures
+- Requires **Obsidian 1.8.0 or later**.
+- **Desktop only** — the primary line-toolbar interaction relies on mouse hover.
+- The selection panel and line-start toolbar are designed for the **Live Preview** editor.
 
-- The plugin does not make network requests automatically.
-- External links open in a browser only when you click them.
-- When you choose **Insert Markdown link**, the plugin reads the clipboard to check whether it contains a URL and, if so, fills it into the URL field. Clipboard content is neither uploaded nor stored.
-- The plugin stores its settings in `data.json` inside the plugin folder.
-- The plugin edits the current note only when you choose an action.
-- This version is desktop-only because its main interaction depends on mouse hover.
+## 10 Privacy
 
-## Development
+- Line Actions does not make automatic network requests.
+- External links open in your browser only when you choose to open them.
+- The **Insert Markdown link** action checks whether the clipboard contains a URL so it can prefill the URL field. Clipboard content is not uploaded or stored by the plugin.
+- Plugin settings are stored locally in `data.json` inside the plugin folder.
+- Your note is modified only when you choose an action.
+
+## 11 Development
 
 ```bash
 npm install
 npm run build
 ```
 
-`npm run build` runs TypeScript checks and creates the production `main.js` bundle.
+The build command runs TypeScript checks and generates the production `main.js` bundle.
 
-## License
+## 12 Feedback and support
 
-MIT. See [LICENSE](./LICENSE).
+Found a bug or have an idea for an improvement? Please [open an issue](https://github.com/ichris007/line-actions/issues).
+
+## 13 License
+
+[MIT](./LICENSE)
