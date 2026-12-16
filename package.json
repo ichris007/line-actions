@@ -1,6 +1,6 @@
 {
   "name": "line-actions",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "Hover a line to reveal quick line actions in a gutter button.",
   "main": "main.js",
   "type": "module",

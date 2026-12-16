@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.2
+
+- Fixed the Obsidian community-review Error that made the 0.5.1 review fail: `quickInputs.ts` assigned `style.visibility/left/top` directly. These now use Obsidian's `setCssStyles()` helper.
+- Replaced `activeDocument.createElement(...)` with Obsidian's global `createEl(...)` across gutter, toolbar, selection, and popover code to satisfy the `prefer-create-el` review rule (behavior unchanged; elements are auto-adopted into the active document when appended to its body).
+- Removed unnecessary `as HTMLInputElement` assertions and an unnecessary escape in a regular expression flagged by the review.
+- Restructured the badge background into an `@supports` block so there is no duplicate `background-color` declaration, while keeping the solid-color fallback.
+- Set the plugin version to 0.5.2. Remaining review items are non-blocking: the `getSettingDefinitions()` suggestion needs Obsidian 1.13's declarative settings API (minimum is 1.8.0), and clipboard access / `execCommand` fallback / release attestations are recommendations, not errors.
+
 ## 0.5.1
 
 - Multiline **Callout** conversion now preserves the selection's existing structure: list markers, task checkboxes, heading levels, and relative indentation are kept inside the callout instead of being stripped to plain text. Non-text first lines (lists, tasks, headings, code fences) put the `[!type]` marker on its own line so the list semantics stay intact. Switching the type of an existing callout still works.

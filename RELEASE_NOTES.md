@@ -1,3 +1,14 @@
+## Line Actions 0.5.2
+
+A compliance-only release that clears the Error blocking the community review of 0.5.1. No user-facing behavior changes.
+
+- **Review Error fixed.** The link popover no longer assigns `style` directly; it uses Obsidian's `setCssStyles()` helper.
+- **Lint cleanup.** DOM creation now uses Obsidian's `createEl()` helper, and redundant type assertions / a regex escape were removed. The badge background uses `@supports` so there is no duplicate declaration.
+
+Remaining review notes are non-blocking recommendations (declarative settings API needs Obsidian 1.13; clipboard access and `execCommand` fallback are intentional).
+
+Includes all features from 0.5.1 below.
+
 ## Line Actions 0.5.1
 
 A small maintenance release on top of 0.5.0: multiline callouts keep your formatting, and plugin reloads no longer need a restart.

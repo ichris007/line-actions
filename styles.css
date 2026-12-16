@@ -83,13 +83,19 @@ body .cm-gutters-before:has(> .line-actions-gutter) > .cm-gutter.cm-lineNumbers 
   align-items: center;
   gap: 2px;
   padding: 2px 4px;
-  /* 先给不支持 color-mix 的客户端一个实底兜底 */
+  /* 实底兜底；支持 color-mix 的客户端由下方 @supports 覆盖为可调透明度 */
   background-color: var(--background-primary);
-  background-color: color-mix(in srgb, var(--background-primary) var(--line-actions-badge-alpha, 92%), transparent);
   border: 1px solid var(--background-modifier-border);
   border-radius: 6px;
   box-shadow: 0 1px 4px var(--background-modifier-box-shadow, rgba(0, 0, 0, 0.2));
   line-height: 0;
+}
+
+/* 只在支持 color-mix 的客户端上启用半透明，避免同一规则内重复声明 background-color */
+@supports (color: color-mix(in srgb, red, blue)) {
+  .line-actions-badge {
+    background-color: color-mix(in srgb, var(--background-primary) var(--line-actions-badge-alpha, 92%), transparent);
+  }
 }
 
 .line-actions-badge.is-visible {

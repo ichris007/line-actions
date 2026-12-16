@@ -132,7 +132,7 @@ export function openToolbar(
     return;
   }
 
-  const toolbar = activeDocument.createElement("div");
+  const toolbar = createEl("div");
   toolbar.className = "line-actions-toolbar";
   toolbar.setAttribute("role", "toolbar");
   toolbar.setAttribute("aria-label", t("toolbarAria"));
@@ -162,7 +162,7 @@ export function openToolbar(
     action: CustomCommand,
     variant: "toolbar" | "sel" = "toolbar",
   ): HTMLButtonElement => {
-    const button = activeDocument.createElement("button");
+    const button = createEl("button");
     button.className = variant === "sel" ? "line-actions-sel-type-item" : "line-actions-toolbar-item";
     button.type = "button";
     const title = resolveCommandTitle(action.id, action.title);
@@ -188,7 +188,7 @@ export function openToolbar(
 
   /** 设置按钮：一级、二级菜单末尾都显示，鼠标进入时取消任何待展开计时，避免"路过"被二级菜单打断 */
   const makeSettingsButton = (variant: "toolbar" | "sel" = "toolbar"): HTMLButtonElement => {
-    const button = activeDocument.createElement("button");
+    const button = createEl("button");
     button.className = variant === "sel" ? "line-actions-sel-settings" : "line-actions-toolbar-settings";
     button.type = "button";
     button.setAttribute("aria-label", t("settingsAria"));
@@ -227,7 +227,7 @@ export function openToolbar(
     buttons = [];
     groups.forEach((group) => {
       const label = resolveCategoryLabel(group.category.id, group.category.label);
-      const button = activeDocument.createElement("button");
+      const button = createEl("button");
       button.className = "line-actions-toolbar-category";
       button.type = "button";
       button.textContent = label;
@@ -308,7 +308,7 @@ export function openToolbar(
     toolbar.empty();
     buttons = [];
 
-    const back = activeDocument.createElement("button");
+    const back = createEl("button");
     back.className = "line-actions-toolbar-back";
     back.type = "button";
     back.textContent = "‹";
@@ -372,7 +372,7 @@ export function openToolbar(
 
     group.actions.forEach((action, index) => {
       if (shouldShowInsertDivider(group.category.id, group.actions, index)) {
-        const divider = activeDocument.createElement("span");
+        const divider = createEl("span");
         divider.className = "line-actions-group-divider";
         toolbar.appendChild(divider);
       }
@@ -403,7 +403,7 @@ export function openToolbar(
     row.empty();
     group.actions.forEach((action, index) => {
       if (shouldShowInsertDivider(group.category.id, group.actions, index)) {
-        const divider = activeDocument.createElement("span");
+        const divider = createEl("span");
         divider.className = "line-actions-group-divider";
         row.appendChild(divider);
       }
@@ -424,10 +424,10 @@ export function openToolbar(
     activeToolbarCategoryId = current.category.id;
 
     // 第一行：分类标签 + 末尾设置入口
-    const tabsRow = activeDocument.createElement("div");
+    const tabsRow = createEl("div");
     tabsRow.className = "line-actions-sel-tabs";
     for (const group of groups) {
-      const tab = activeDocument.createElement("button");
+      const tab = createEl("button");
       tab.className = "line-actions-sel-tab";
       tab.type = "button";
       const label = resolveCategoryLabel(group.category.id, group.category.label);
@@ -449,7 +449,7 @@ export function openToolbar(
     toolbar.appendChild(tabsRow);
 
     // 第二行：当前分类的命令
-    const commandsRow = activeDocument.createElement("div");
+    const commandsRow = createEl("div");
     commandsRow.className = "line-actions-sel-commands";
     commandsRow.id = "line-actions-toolbar-commands-row";
     toolbar.appendChild(commandsRow);

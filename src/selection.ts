@@ -167,7 +167,7 @@ function makeCommandButton(
   asText: boolean,
   cls = "line-actions-sel-item",
 ): HTMLButtonElement {
-  const button = activeDocument.createElement("button");
+  const button = createEl("button");
   button.className = cls;
   button.type = "button";
   const title = resolveCommandTitle(command.id, command.title);
@@ -202,7 +202,7 @@ function relocate(): void {
 
 /** 构造"更多命令"按钮：点击进入方案 A 的全分类二级面板 */
 function makeMoreButton(plugin: LineActionsPlugin): HTMLButtonElement {
-  const button = activeDocument.createElement("button");
+  const button = createEl("button");
   button.className = "line-actions-sel-type";
   button.type = "button";
   button.setAttribute("aria-label", t("selectionTypeTip"));
@@ -228,7 +228,7 @@ function renderRoot(plugin: LineActionsPlugin): void {
 
   panel.appendChild(makeMoreButton(plugin));
 
-  const divider = activeDocument.createElement("span");
+  const divider = createEl("span");
   divider.className = "line-actions-sel-divider";
   panel.appendChild(divider);
 
@@ -251,7 +251,7 @@ function renderRoot(plugin: LineActionsPlugin): void {
  */
 /** 构造二级面板分类行最右侧的设置按钮，点击打开插件设置 */
 function makeSettingsButton(plugin: LineActionsPlugin): HTMLButtonElement {
-  const button = activeDocument.createElement("button");
+  const button = createEl("button");
   button.className = "line-actions-sel-settings";
   button.type = "button";
   button.setAttribute("aria-label", t("settingsAria"));
@@ -273,10 +273,10 @@ function renderCategoryMenu(plugin: LineActionsPlugin): void {
   panel.empty();
 
   // 第一行：返回 + 分类标签
-  const tabsRow = activeDocument.createElement("div");
+  const tabsRow = createEl("div");
   tabsRow.className = "line-actions-sel-tabs";
 
-  const back = activeDocument.createElement("button");
+  const back = createEl("button");
   back.className = "line-actions-sel-back";
   back.type = "button";
   back.setAttribute("aria-label", t("selectionBackTip"));
@@ -306,7 +306,7 @@ function renderCategoryMenu(plugin: LineActionsPlugin): void {
 
   const tabButtons: HTMLButtonElement[] = [];
   for (const category of categories) {
-    const tab = activeDocument.createElement("button");
+    const tab = createEl("button");
     tab.className = "line-actions-sel-tab";
     tab.type = "button";
     const label = resolveCategoryLabel(category.id, category.label);
@@ -331,7 +331,7 @@ function renderCategoryMenu(plugin: LineActionsPlugin): void {
   panel.appendChild(tabsRow);
 
   // 第二行：当前分类的命令
-  const commandsRow = activeDocument.createElement("div");
+  const commandsRow = createEl("div");
   commandsRow.className = "line-actions-sel-commands";
   commandsRow.id = "line-actions-sel-commands-row";
   panel.appendChild(commandsRow);
@@ -357,7 +357,7 @@ function fillCategoryCommands(
   const asText = plugin.settings.commandDisplayMode === "text";
   category.commands.forEach((command, index) => {
     if (shouldShowInsertDivider(category.id, category.commands, index)) {
-      const divider = activeDocument.createElement("span");
+      const divider = createEl("span");
       divider.className = "line-actions-group-divider";
       row.appendChild(divider);
     }
@@ -393,7 +393,7 @@ function showTriggerButton(
   closeSelectionPanel();
   closeToolbar();
 
-  const button = activeDocument.createElement("button");
+  const button = createEl("button");
   button.className = "line-actions-sel-trigger";
   button.type = "button";
   button.setAttribute("aria-label", t("selectionTriggerTip"));
@@ -478,7 +478,7 @@ export function openSelectionPanel(
     anchorBottom: endCoords.bottom,
   };
 
-  const panel = activeDocument.createElement("div");
+  const panel = createEl("div");
   panel.className = "line-actions-selection-panel";
   panel.setAttribute("role", "toolbar");
   panel.setAttribute("aria-label", t("cardSelection"));

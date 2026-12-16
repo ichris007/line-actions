@@ -12,7 +12,7 @@ import { closeSelectionPanel } from "./selection";
  */
 class SpacerMarker extends GutterMarker {
   toDOM(): Node {
-    const element = activeDocument.createElement("span");
+    const element = createEl("span");
     element.className = "line-actions-gutter-spacer";
     element.setAttribute("aria-hidden", "true");
     return element;
@@ -128,15 +128,15 @@ export function disposeBadge(): void {
 function ensureBadge(plugin: LineActionsPlugin): HTMLElement {
   if (badgeEl) return badgeEl;
 
-  const badge = activeDocument.createElement("div");
+  const badge = createEl("div");
   badge.className = "line-actions-badge";
   badge.setAttribute("aria-hidden", "true");
-  const button = activeDocument.createElement("span");
+  const button = createEl("span");
   button.className = "line-actions-button";
   badge.appendChild(button);
 
   // 拖拽手柄：纯视觉占位，紧挨行首标记右侧；暂不绑定任何动作
-  const grip = activeDocument.createElement("span");
+  const grip = createEl("span");
   grip.className = "line-actions-grip";
   grip.setAttribute("aria-hidden", "true");
   badge.appendChild(grip);

@@ -66,17 +66,14 @@ function placePopup(popup: HTMLElement, view: EditorView, pos: number): void {
   } catch {
     coords = null;
   }
-  popup.style.visibility = "hidden";
-  popup.style.left = "0px";
-  popup.style.top = "0px";
+  // 用 Obsidian 的 setCssStyles 而非直接写 style.*，避免静态样式赋值告警
+  popup.setCssStyles({ visibility: "hidden", left: "0px", top: "0px" });
   const box = popup.getBoundingClientRect();
   const anchorX = coords?.left ?? window.innerWidth / 2;
   const anchorY = coords?.bottom ?? window.innerHeight / 2;
   const left = Math.max(4, Math.min(anchorX, window.innerWidth - box.width - 8));
   const top = Math.max(4, Math.min(anchorY + 6, window.innerHeight - box.height - 8));
-  popup.style.left = `${left}px`;
-  popup.style.top = `${top}px`;
-  popup.style.visibility = "";
+  popup.setCssStyles({ left: `${left}px`, top: `${top}px`, visibility: "visible" });
 }
 
 function showPopup(
@@ -85,7 +82,7 @@ function showPopup(
   build: (popup: HTMLElement) => void,
 ): HTMLElement {
   closePopup();
-  const popup = activeDocument.createElement("div");
+  const popup = createEl("div");
   popup.className = "line-actions-popover";
   popup.setAttribute("role", "dialog");
   build(popup);
@@ -221,14 +218,14 @@ export function openLinkPrompt(view: EditorView, from: number, to: number): void
         value: selected.split("\n")[0] ?? "",
         placeholder: t("popoverLinkTextPh"),
       },
-    }) as HTMLInputElement;
+    });
 
     const urlRow = form.createDiv({ cls: "line-actions-popover-row" });
     urlRow.createSpan({ cls: "line-actions-popover-field-label", text: t("popoverLinkUrl") });
     const urlInput = urlRow.createEl("input", {
       cls: "line-actions-popover-input",
       attr: { type: "text", placeholder: t("popoverLinkUrlPh") },
-    }) as HTMLInputElement;
+    });
 
     const hint = form.createDiv({ cls: "line-actions-popover-hint", text: t("popoverLinkHint") });
     const error = form.createDiv({ cls: "line-actions-popover-error" });
@@ -244,7 +241,7 @@ export function openLinkPrompt(view: EditorView, from: number, to: number): void
       }
       const label = textInput.value.trim() || url;
       // Markdown 里 ] 与 ) 会提前闭合语法，插入前转义
-      const text = label.replace(/([\[\]])/g, "\\$1");
+      const text = label.replace(/([[\]])/g, "\\$1");
       const target = url.replace(/([()])/g, "\\$1");
       const markdown = `[${text}](${target})`;
       view.dispatch({
