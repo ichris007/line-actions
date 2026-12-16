@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.6.0
+
+A feature release: reorganize commands and dividers with drag-and-drop, make the selection toolbar configurable, and add a double-click toolbar shortcut.
+
+- **Drag-and-drop reordering.** Categories and commands in the Commands settings tab can now be reordered by dragging their grip handle (arrow keys also work for accessibility). A "Restore default order" button re-sorts everything to the built-in order while keeping custom items; it never deletes content.
+- **Configurable dividers.** Dividers are now a layout element anchored to a command id, not a hard-coded separator. You can add, move, and delete dividers in the Commands tab, and the line-start toolbar and selection panel both render them. Four built-in categories (Format, Adjust, Insert, Multiline blocks) now ship with sensible default dividers, and the Adjust category's commands are ordered as indent → heading promote/demote → swap lines.
+- **Configurable selection toolbar.** Any command can now be flagged "Show in selection toolbar"; the first row builds from all such commands across categories. A global "Selection toolbar command limit" setting (default 8, range 1–20) caps how many are flattened, with a ▸ button to expand the rest in place. The left button label was shortened from "More commands" to "More".
+- **Line-end shortcut for the selection toolbar flag.** Each command row in the Commands tab now has an eye / eye-off button at its right end to toggle "Show in selection toolbar" in place. The toggle inside the command editor is kept as a second entry point; both edit the same setting.
+- **Grouped selection toolbar.** Commands newly flagged into the selection toolbar are placed after the original formatting commands, with a divider between the two groups.
+- **Double-click to show the line toolbar.** Double-clicking text keeps the existing selection-toolbar behavior; double-clicking an empty area of a line (empty line, end of line, indentation) now opens that line's toolbar. A new setting "Show line toolbar on double-click empty area" (on by default) controls this. Double-clicking inside code blocks, tables, or embeds reuses the line-start block positioning.
+- **New defaults.** Toolbar position defaults to above the line, toolbar layout to double-row, and first-level menu trigger to hover icon. The Adjust category now enables "Swap with line above / below" by default and drops "Move line up / down"; the Edit category drops "Toggle task status" and "Rename heading"; the Insert category enables horizontal rule, table, and math block by default. Existing configurations are migrated forward.
+- **Fixed the line-start badge appearing in the file explorer** under the Minimal theme with readable line length: the badge is now anchored to the line's text coordinates and clamped to the editor's left edge, so it stays clickable.
+- **Reduced the line-start badge height** by roughly one third (about 28 px → 19 px), including the drag grip, for a lighter visual footprint.
+- Settings schema migrated from v14 to v19, preserving existing user configurations.
+
 ## 0.5.2
 
 - Fixed the Obsidian community-review Error that made the 0.5.1 review fail: `quickInputs.ts` assigned `style.visibility/left/top` directly. These now use Obsidian's `setCssStyles()` helper.

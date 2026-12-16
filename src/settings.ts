@@ -40,12 +40,42 @@ export interface CustomCommand {
   /** insert 专用：插入位置，cursor=光标处（默认），lineStart=悬停行行首 */
   insertPosition?: InsertPosition;
   enabled: boolean;
+  /** 是否在选区工具条一级显示此命令（缺省 false，靠 v18 迁移给存量 wrap 命令补 true） */
+  showInSelectionToolbar?: boolean;
 }
 
 export interface CommandCategory {
   id: string;
   label: string;
   commands: CustomCommand[];
+  /** 分隔条锚点：命令 id 集合，表示在这些命令之前插入一条分隔条。
+   *  分隔条属于工具条布局，不属于命令本身；按 id 锚定，命令排序/增删后依然稳定。 */
+  dividerBefore?: string[];
+}
+
+/** 工具条渲染项：分隔条或一条命令 */
+export type CategoryRow =
+  | { type: "divider" }
+  | { type: "command"; command: CustomCommand };
+
+/**
+ * 把（通常已按 enabled 过滤的）命令序列展开成渲染项，并处理分隔条规则：
+ * - 第一条命令前的分隔条不画（不显示首部分割条）
+ * - 结尾的分隔条没有后继命令，自然不会生成（不显示尾部）
+ * - 连续锚点因为只在命令前各画一次且被过滤后的命令列表跳过失效锚点，天然合并为一条
+ */
+export function buildCategoryRows(
+  commands: CustomCommand[],
+  dividers: Set<string> | undefined,
+): CategoryRow[] {
+  const rows: CategoryRow[] = [];
+  let emitted = false;
+  for (const command of commands) {
+    if (emitted && dividers?.has(command.id)) rows.push({ type: "divider" });
+    rows.push({ type: "command", command });
+    emitted = true;
+  }
+  return rows;
 }
 
 export interface LineActionsSettings {
@@ -64,6 +94,10 @@ export interface LineActionsSettings {
   selectionEnabled: boolean;
   /** 选区工具栏触发方式：auto=选中即弹 / button=小按钮点击才弹 */
   selectionTrigger: SelectionTrigger;
+  /** 双击编辑区域空白处（无选区）时是否显示当前行工具栏；双击文字仍走选区面板，不受此项影响 */
+  doubleClickToolbar: boolean;
+  /** 选区工具条一级最多平铺多少条标记命令，超出的用 ▸ 就地展开 */
+  selectionToolbarLimit: number;
   /** 界面语言：auto=跟随系统 / zh=中文 / en=英文 */
   locale: Locale;
   /** 用户可编辑的分类与命令，完全取代旧的固定 enabled 表 */
@@ -82,8 +116,28 @@ export const DEFAULT_TOOLBAR_GAP = 8;
 export const TOOLBAR_GAP_MIN = 0;
 export const TOOLBAR_GAP_MAX = 24;
 
-/** 当前配置版本：v2 新增 H4-H6 与插入类命令；v3 新增"插入图片"；v4 精简重复/无效命令；v5 归位 h1-h6 顺序；v6 新增选区格式分类与选中即弹设置；v7 新增多行处理分类；v8 新增缩进行首对齐与标题升降级命令；v9 新增格式刷/撤销/重做并统一插入类图标；v10 统一多处命令图标；v11 移除格式刷命令；v12 插入分类行内/块操作分组排序；v13 新增插入任务；v14 新增脚注与注释 */
-const CURRENT_SCHEMA_VERSION = 14;
+/** 选区工具条一级显示的命令数量默认值与可调范围 */
+export const DEFAULT_SELECTION_TOOLBAR_LIMIT = 8;
+export const SELECTION_TOOLBAR_LIMIT_MIN = 1;
+export const SELECTION_TOOLBAR_LIMIT_MAX = 20;
+
+/** 当前配置版本：v2 新增 H4-H6 与插入类命令；v3 新增"插入图片"；v4 精简重复/无效命令；v5 归位 h1-h6 顺序；v6 新增选区格式分类与选中即弹设置；v7 新增多行处理分类；v8 新增缩进行首对齐与标题升降级命令；v9 新增格式刷/撤销/重做并统一插入类图标；v10 统一多处命令图标；v11 移除格式刷命令；v12 插入分类行内/块操作分组排序；v13 新增插入任务；v14 新增脚注与注释；v15 更新三项默认值（位置/布局/一级触发）并调整默认命令集；v16 分类/命令拖动排序 + 可配置分隔条；v17 为格式/调整/插入/多行处理四类增加默认分隔条并归位调整分类顺序；v18 选区工具条可配置命令（命令级显示开关 + 一级数量上限） */
+const CURRENT_SCHEMA_VERSION = 19;
+
+/**
+ * 把一项从 from 移动到 insertBefore 之前（insertBefore 按"用户拖之前的可见列表"计）。
+ * from 取出后其后的下标会前移一位，故 from < insertBefore 时目标要减 1。
+ * 借鉴 Power Editor 的 moveItem，避免向下拖落空一行。
+ */
+export function moveItem<T>(list: T[], from: number, insertBefore: number): T[] {
+  if (from < 0 || from >= list.length) return list.slice();
+  const out = list.slice();
+  const [item] = out.splice(from, 1);
+  if (item === undefined) return out;
+  const at = Math.max(0, Math.min(out.length, from < insertBefore ? insertBefore - 1 : insertBefore));
+  out.splice(at, 0, item);
+  return out;
+}
 
 /** v3 才新增的命令 id：2→3 升级时只补这些，避免把用户已删除的旧命令加回 */
 const V3_NEW_COMMAND_IDS = new Set<string>(["ins-image"]);
@@ -130,6 +184,19 @@ const V13_NEW_COMMAND_IDS = new Set<string>(["ins-task"]);
 const V14_NEW_COMMAND_IDS = new Set<string>(["ins-footnote", "wrap-comment"]);
 
 /**
+ * v15 调整默认命令集：
+ * - 移除"上移此行/下移此行"（由"与上一行交换/与下一行交换"取代）与"切换任务状态/重命名标题"
+ * - 新增并默认打开"与上一行交换/与下一行交换"与"插入分割线/表格/数学块"
+ * 存量配置：移除类直接删；新增类缺失才补、已存在则打开，且不覆盖用户自定义字段。
+ */
+const V15_REMOVE_COMMAND_IDS = new Set<string>([
+  "moveUp", "moveDown", "edt-toggle-task", "edt-rename-heading",
+]);
+const V15_NEW_COMMAND_IDS = new Set<string>([
+  "adj-swap-up", "adj-swap-down", "ins-hr", "ins-table", "ins-math",
+]);
+
+/**
  * 插入分类里属于「整行/块」操作的命令 id；其余为「光标处行内插入」。
  * 用于默认排序、存量配置的顺序迁移，以及渲染时在两组之间画竖分隔线。
  */
@@ -137,27 +204,33 @@ const INSERT_BLOCK_COMMAND_IDS = new Set<string>([
   "ins-codeblock", "ins-callout", "ins-hr", "ins-table", "ins-math",
 ]);
 
+/**
+ * 默认分隔条锚点表（单一真相源）：分类 id → 在这些命令 id 之前画一条分隔条。
+ * 供 makeDefaultCategories（新用户/恢复默认）与 v17 迁移（存量配置）共用，
+ * 避免两处各写一份导致不一致。首条命令前的锚点由 buildCategoryRows 自动抑制。
+ */
+const DEFAULT_DIVIDER_TABLE: Record<string, string[]> = {
+  "a-convert": ["bullet", "quote"],
+  "b-adjust": ["blk-heading-promote", "adj-swap-up"],
+  "d-insert": ["ins-wikilink", "ins-tag", "ins-codeblock"],
+  "f-block": ["blk-code", "blk-indent", "blk-remove-empty"],
+};
+
+/**
+ * 调整分类（b-adjust）的默认命令顺序：
+ * 缩进成对 → 标题升降级成对 → 上下行交换成对。
+ * v8 新增标题升降级时是追加到末尾（obsidian 交换在前、block 升降级在后），
+ * 这里把升降级提前到「减少缩进」之后、「与上一行交换」之前。
+ */
+const ADJUST_COMMAND_ORDER = [
+  "indent", "outdent", "blk-heading-promote", "blk-heading-demote", "adj-swap-up", "adj-swap-down",
+];
+
 /** 插入分类的理想顺序：行内插入在前，整行/块操作在后 */
 const INSERT_COMMAND_ORDER = [
   "ins-date", "ins-time", "ins-wikilink", "ins-embed", "ins-link", "ins-tag", "ins-image", "ins-task", "ins-footnote",
   "ins-codeblock", "ins-callout", "ins-hr", "ins-table", "ins-math",
 ] as const;
-
-/**
- * 渲染第 index 个命令前是否要画分组竖线：
- * 仅在插入分类里、从「行内插入」切换到「整行/块操作」的那一处返回 true（只画一条）。
- */
-export function shouldShowInsertDivider(
-  categoryId: string,
-  commands: CustomCommand[],
-  index: number,
-): boolean {
-  if (categoryId !== "d-insert" || index <= 0) return false;
-  const current = commands[index];
-  const previous = commands[index - 1];
-  if (!current || !previous) return false;
-  return INSERT_BLOCK_COMMAND_IDS.has(current.id) && !INSERT_BLOCK_COMMAND_IDS.has(previous.id);
-}
 
 /** v4 移除的命令 id：折叠命令在当前环境无效、删除整段与删除此行实质重复 */
 const V4_REMOVE_COMMAND_IDS = new Set<string>(["adj-fold", "edt-delete-para"]);
@@ -236,17 +309,21 @@ const BUILTIN_META: {
   { id: "inlineCode", title: "行内代码", icon: "code", section: "a-convert", defaultOn: true },
   { id: "indent", title: "增加缩进", icon: "indent-increase", section: "b-adjust", defaultOn: true },
   { id: "outdent", title: "减少缩进", icon: "indent-decrease", section: "b-adjust", defaultOn: true },
-  { id: "moveUp", title: "上移此行", icon: "arrow-up", section: "b-adjust", defaultOn: false },
-  { id: "moveDown", title: "下移此行", icon: "arrow-down", section: "b-adjust", defaultOn: false },
   { id: "copy", title: "复制此行", icon: "copy", section: "c-clipboard", defaultOn: true },
   { id: "cut", title: "剪切此行", icon: "scissors", section: "c-clipboard", defaultOn: true },
   { id: "delete", title: "删除此行/段", icon: "trash", section: "c-clipboard", defaultOn: true },
 ];
 
-/** 内置动作 id → 中文标题（设置弹窗下拉复用，避免两处维护） */
-export const BUILTIN_LABELS: Record<BuiltinActionId, string> = Object.fromEntries(
-  BUILTIN_META.map((m) => [m.id, m.title]),
-) as Record<BuiltinActionId, string>;
+/**
+ * 内置动作 id → 中文标题（设置弹窗下拉复用，避免两处维护）。
+ * 注意：要覆盖所有 BuiltinActionId——已从默认命令集移除但 runner 仍在的动作
+ * （moveUp/moveDown，供存量配置与手动新建使用）也必须有标题，否则中文界面会显示裸 id。
+ */
+export const BUILTIN_LABELS: Record<BuiltinActionId, string> = {
+  ...Object.fromEntries(BUILTIN_META.map((m) => [m.id, m.title])),
+  moveUp: "上移此行",
+  moveDown: "下移此行",
+} as Record<BuiltinActionId, string>;
 
 /** 选区包裹命令：value 为模板，{{sel}} 代表选中的文字 */
 interface WrapCommandMeta {
@@ -327,18 +404,15 @@ const OBSIDIAN_COMMAND_META: ObsidianCommandMeta[] = [
   { id: "ins-footnote", title: "插入脚注", icon: "clipboard-pen-line", commandId: "editor:insert-footnote", section: "d-insert", defaultOn: true },
   { id: "ins-codeblock", title: "插入代码块", icon: "code", commandId: "editor:insert-codeblock", section: "d-insert", defaultOn: true },
   { id: "ins-callout", title: "插入标注块", icon: "message-square-quote", commandId: "editor:insert-callout", section: "d-insert", defaultOn: true },
-  { id: "ins-hr", title: "插入分割线", icon: "minus", commandId: "editor:insert-horizontal-rule", section: "d-insert", defaultOn: false },
-  { id: "ins-table", title: "插入表格", icon: "table", commandId: "editor:insert-table", section: "d-insert", defaultOn: false },
-  { id: "ins-math", title: "插入数学块", icon: "sigma", commandId: "editor:insert-mathblock", section: "d-insert", defaultOn: false },
+  { id: "ins-hr", title: "插入分割线", icon: "minus", commandId: "editor:insert-horizontal-rule", section: "d-insert", defaultOn: true },
+  { id: "ins-table", title: "插入表格", icon: "table", commandId: "editor:insert-table", section: "d-insert", defaultOn: true },
+  { id: "ins-math", title: "插入数学块", icon: "sigma", commandId: "editor:insert-mathblock", section: "d-insert", defaultOn: true },
   // ── 调整（b-adjust）补充 ──
   // ── 编辑（c-clipboard）撤销/重做 ──
   { id: "edt-undo", title: "撤销", icon: "undo", commandId: "editor:undo", section: "c-clipboard", defaultOn: true },
   { id: "edt-redo", title: "重做", icon: "redo", commandId: "editor:redo", section: "c-clipboard", defaultOn: true },
-  { id: "adj-swap-up", title: "与上一行交换", icon: "arrow-up-to-line", commandId: "editor:swap-line-up", section: "b-adjust", defaultOn: false },
-  { id: "adj-swap-down", title: "与下一行交换", icon: "arrow-down-to-line", commandId: "editor:swap-line-down", section: "b-adjust", defaultOn: false },
-  // ── 编辑（c-clipboard）补充 ──
-  { id: "edt-toggle-task", title: "切换任务状态", icon: "check-square", commandId: "editor:toggle-checklist-status", section: "c-clipboard", defaultOn: false },
-  { id: "edt-rename-heading", title: "重命名标题", icon: "pencil", commandId: "editor:rename-heading", section: "c-clipboard", defaultOn: false },
+  { id: "adj-swap-up", title: "与上一行交换", icon: "arrow-up-to-line", commandId: "editor:swap-line-up", section: "b-adjust", defaultOn: true },
+  { id: "adj-swap-down", title: "与下一行交换", icon: "arrow-down-to-line", commandId: "editor:swap-line-down", section: "b-adjust", defaultOn: true },
 ];
 
 /** 分类的默认元数据：插入放在编辑之后 */
@@ -350,6 +424,19 @@ const DEFAULT_CATEGORIES_META: { id: string; label: string }[] = [
   { id: "e-wrap", label: "选区格式" },
   { id: "f-block", label: "多行处理" },
 ];
+
+/**
+ * 按 id 顺序表重排命令：表里列出的按表顺序排列，表里没有的（用户自建/其它来源）
+ * 按原相对顺序保留在末尾。用于默认生成与存量迁移，保留每个命令的完整字段。
+ */
+function reorderByTable(commands: CustomCommand[], order: string[]): CustomCommand[] {
+  const known = new Set(order);
+  const ordered = order
+    .map((id) => commands.find((cmd) => cmd.id === id))
+    .filter((cmd): cmd is CustomCommand => !!cmd);
+  const others = commands.filter((cmd) => !known.has(cmd.id));
+  return [...ordered, ...others];
+}
 
 /** 生成一套默认的分类 + 命令（内置动作 + Obsidian 默认命令） */
 export function makeDefaultCategories(): CommandCategory[] {
@@ -387,6 +474,8 @@ export function makeDefaultCategories(): CommandCategory[] {
           ...WRAP_COMMAND_META.map((m) => ({
             id: m.id, title: m.title, icon: m.icon,
             type: "wrap" as const, value: m.template, enabled: true,
+            // 默认在选区工具条一级显示，升级/恢复默认后外观与旧版一致
+            showInSelectionToolbar: true,
           })),
         ]
       : [];
@@ -395,7 +484,21 @@ export function makeDefaultCategories(): CommandCategory[] {
         id: m.id, title: m.title, icon: m.icon,
         type: "block" as const, value: m.id, enabled: true,
       }));
-    return { id: meta.id, label: meta.label, commands: [...builtin, ...obsidian, ...wrap, ...block] };
+    const assembled = [...builtin, ...obsidian, ...wrap, ...block];
+    // 调整分类：把标题升降级提前到缩进之后、行交换之前（见 ADJUST_COMMAND_ORDER）
+    const commands = meta.id === "b-adjust"
+      ? reorderByTable(assembled, ADJUST_COMMAND_ORDER)
+      : assembled;
+    // 默认分隔条：按分类查表，只保留真实存在的命令锚点（单一真相源 DEFAULT_DIVIDER_TABLE）
+    const table = DEFAULT_DIVIDER_TABLE[meta.id] ?? [];
+    const ids = new Set(commands.map((cmd) => cmd.id));
+    const dividerBefore = table.filter((id) => ids.has(id));
+    return {
+      id: meta.id,
+      label: meta.label,
+      commands,
+      dividerBefore,
+    };
   });
 }
 
@@ -413,10 +516,8 @@ function makeObsidianCommand(meta: ObsidianCommandMeta): CustomCommand {
 
 /** 兜底规范化：保证结构完整（旧数据缺字段时不崩） */
 function normalizeCategories(categories: CommandCategory[]): CommandCategory[] {
-  return categories.map((cat, ci) => ({
-    id: cat.id || `cat-${ci}`,
-    label: cat.label || `分类 ${ci + 1}`,
-    commands: (cat.commands ?? []).map((cmd, ki) => ({
+  return categories.map((cat, ci) => {
+    const commands: CustomCommand[] = (cat.commands ?? []).map((cmd, ki) => ({
       id: cmd.id || `cmd-${ci}-${ki}`,
       title: cmd.title || "未命名命令",
       icon: cmd.icon || "pencil",
@@ -425,8 +526,20 @@ function normalizeCategories(categories: CommandCategory[]): CommandCategory[] {
       codeLang: cmd.codeLang ?? "",
       insertPosition: cmd.insertPosition === "lineStart" ? "lineStart" : "cursor",
       enabled: cmd.enabled !== false,
-    })),
-  }));
+      showInSelectionToolbar: cmd.showInSelectionToolbar === true,
+    }));
+    const ids = new Set(commands.map((cmd) => cmd.id));
+    // 只保留指向现存命令的锚点并去重；失效锚点（命令被删）自动消失
+    const dividerBefore = Array.isArray(cat.dividerBefore)
+      ? Array.from(new Set(cat.dividerBefore.filter((id) => typeof id === "string" && ids.has(id))))
+      : [];
+    return {
+      id: cat.id || `cat-${ci}`,
+      label: cat.label || `分类 ${ci + 1}`,
+      commands,
+      dividerBefore,
+    };
+  });
 }
 
 /**
@@ -554,6 +667,123 @@ function applyV12InsertOrder(categories: CommandCategory[]): CommandCategory[] {
 }
 
 /**
+ * v15 默认命令集调整：
+ * - 移除上移/下移此行、切换任务状态、重命名标题
+ * - 补齐并打开与上一行/下一行交换、插入分割线/表格/数学块
+ * 已有命令只把 enabled 打开，保留用户改过的标题/图标；缺失命令按默认补入。
+ */
+function applyV15CommandChanges(categories: CommandCategory[]): CommandCategory[] {
+  // 先移除
+  const stripped = categories.map((cat) => ({
+    ...cat,
+    commands: cat.commands.filter((cmd) => !V15_REMOVE_COMMAND_IDS.has(cmd.id)),
+  }));
+  // 再按默认分类补新增命令 / 打开已存在命令
+  const defaults = makeDefaultCategories();
+  for (const defCat of defaults) {
+    const cat = stripped.find((c) => c.id === defCat.id);
+    if (!cat) continue;
+    for (const defCmd of defCat.commands) {
+      if (!V15_NEW_COMMAND_IDS.has(defCmd.id)) continue;
+      const existing = cat.commands.find((cmd) => cmd.id === defCmd.id);
+      if (existing) {
+        // 只打开，不动用户自定义的标题/图标/顺序
+        existing.enabled = true;
+      } else {
+        cat.commands.push({ ...defCmd, enabled: true });
+      }
+    }
+  }
+  // 插入分类重新按「行内 → 块」归位，保证新增的分割线/表格/数学块在正确分组
+  return stripped.map((cat) => {
+    if (cat.id !== "d-insert") return cat;
+    const arr = [...cat.commands];
+    const known = new Set<string>(INSERT_COMMAND_ORDER);
+    const ordered = INSERT_COMMAND_ORDER
+      .map((id) => arr.find((cmd) => cmd.id === id))
+      .filter((cmd): cmd is CustomCommand => !!cmd);
+    const others = arr.filter((cmd) => !known.has(cmd.id));
+    return { ...cat, commands: [...ordered, ...others] };
+  });
+}
+
+/**
+ * v17 默认布局：为格式/调整/插入/多行处理四类设置默认分隔条，并把调整分类的命令
+ * 归位为「缩进 → 标题升降级 → 行交换」。
+ * - 只对这 4 个默认分类动手；其它分类（含用户自建）完全不动
+ * - 分隔条锚点：新默认表 + 用户已有锚点合并、去重、过滤掉已失效（命令不存在）的锚点，
+ *   不删除用户此前手动加的分隔条
+ * - 命令顺序：仅 b-adjust 按 ADJUST_COMMAND_ORDER 归位，用户自建命令保留在末尾
+ * - 保留每个命令的完整字段（title/icon/enabled 等），只改位置与分隔条配置
+ */
+function applyV17Defaults(categories: CommandCategory[]): CommandCategory[] {
+  return categories.map((cat) => {
+    const table = DEFAULT_DIVIDER_TABLE[cat.id];
+    if (!table) return cat;
+    const ids = new Set(cat.commands.map((cmd) => cmd.id));
+    const merged = Array.from(new Set([...table, ...(cat.dividerBefore ?? [])])).filter((id) =>
+      ids.has(id),
+    );
+    const commands =
+      cat.id === "b-adjust" ? reorderByTable(cat.commands, ADJUST_COMMAND_ORDER) : cat.commands;
+    return { ...cat, commands, dividerBefore: merged };
+  });
+}
+
+/**
+ * v18 迁移：让存量配置的选区工具条外观升级前后保持一致。
+ * 旧版一级工具条硬编码展示 e-wrap 分类下的全部 wrap 命令；新版本改为命令级开关，
+ * 故给 e-wrap 分类下所有 wrap 命令打上 showInSelectionToolbar=true。
+ * - 只对 e-wrap 分类的 wrap 命令动手；其它分类/命令完全不动（含用户自建）
+ * - 幂等：已是 true 的命令保持不变
+ */
+function applyV18Defaults(categories: CommandCategory[]): CommandCategory[] {
+  return categories.map((cat) => {
+    if (cat.id !== "e-wrap") return cat;
+    return {
+      ...cat,
+      commands: cat.commands.map((cmd) =>
+        cmd.type === "wrap" ? { ...cmd, showInSelectionToolbar: true } : cmd,
+      ),
+    };
+  });
+}
+
+/**
+ * 恢复默认顺序：分类按默认分类顺序、分类内命令按默认顺序重排，
+ * 用户自建/未知项保留在末尾且相对顺序不变，不删除任何命令或分类。
+ * 分隔条锚点也恢复为默认（仅对默认分类），失效锚点自动丢弃。
+ */
+export function restoreDefaultOrder(categories: CommandCategory[]): CommandCategory[] {
+  const defaults = makeDefaultCategories();
+  const defaultCatOrder = new Map(defaults.map((cat, index) => [cat.id, index]));
+  const sorted = categories.slice().sort((a, b) => {
+    const ai = defaultCatOrder.get(a.id);
+    const bi = defaultCatOrder.get(b.id);
+    if (ai === undefined && bi === undefined) return 0;
+    if (ai === undefined) return 1;
+    if (bi === undefined) return -1;
+    return ai - bi;
+  });
+  return sorted.map((cat) => {
+    const defCat = defaults.find((item) => item.id === cat.id);
+    if (!defCat) return { ...cat, dividerBefore: cat.dividerBefore ?? [] };
+    const defOrder = new Map(defCat.commands.map((cmd, index) => [cmd.id, index]));
+    const commands = cat.commands.slice().sort((a, b) => {
+      const ai = defOrder.get(a.id);
+      const bi = defOrder.get(b.id);
+      if (ai === undefined && bi === undefined) return 0;
+      if (ai === undefined) return 1;
+      if (bi === undefined) return -1;
+      return ai - bi;
+    });
+    const ids = new Set(commands.map((cmd) => cmd.id));
+    const dividerBefore = (defCat.dividerBefore ?? []).filter((id) => ids.has(id));
+    return { ...cat, commands, dividerBefore };
+  });
+}
+
+/**
  * 加载设置：兼容旧版固定 enabled 结构。
  * 若存的是新结构（有 categories）则规范化后做增量升级；
  * 否则把旧的 enabled 逐项迁移成默认分类下的命令，保留用户此前的开关状态。
@@ -562,15 +792,31 @@ export function migrateSettings(data: unknown): LineActionsSettings {
   const obj = (data ?? {}) as Partial<LineActionsSettings> & LegacySettings;
   const rawDelay = obj.hoverExpandDelay ?? DEFAULT_HOVER_EXPAND_DELAY;
   const rawGap = obj.toolbarGap ?? DEFAULT_TOOLBAR_GAP;
+  // v15：三项默认值调整（位置上方 / 双行布局 / 悬停图标）。
+  // 存量 v<15 配置统一收敛到新默认值；已是 v15 的配置原样保留用户选择。
+  // 注：旧默认的 below/click/single 与用户主动选成它们无法在数据上区分，故一并迁移。
+  const old = obj.schemaVersion ?? 1;
+  const rawLimit = obj.selectionToolbarLimit ?? DEFAULT_SELECTION_TOOLBAR_LIMIT;
   const base: Omit<LineActionsSettings, "categories" | "schemaVersion"> = {
-    toolbarPosition: obj.toolbarPosition ?? "below",
+    toolbarPosition:
+      obj.toolbarPosition == null || (old < 15 && obj.toolbarPosition === "below")
+        ? "above"
+        : obj.toolbarPosition,
     toolbarGap:
       typeof rawGap === "number" && Number.isFinite(rawGap)
         ? Math.min(TOOLBAR_GAP_MAX, Math.max(TOOLBAR_GAP_MIN, Math.round(rawGap)))
         : DEFAULT_TOOLBAR_GAP,
-    triggerMode: obj.triggerMode ?? "click",
+    triggerMode:
+      obj.triggerMode == null || (old < 15 && obj.triggerMode === "click")
+        ? "hover"
+        : obj.triggerMode,
     submenuMode: obj.submenuMode ?? "click",
-    toolbarLayout: obj.toolbarLayout === "double" ? "double" : "single",
+    toolbarLayout:
+      obj.toolbarLayout == null
+        ? "double"
+        : old < 15 && obj.toolbarLayout === "single"
+          ? "double"
+          : obj.toolbarLayout === "double" ? "double" : "single",
     commandDisplayMode: obj.commandDisplayMode === "text" ? "text" : "icon",
     hoverExpandDelay: Math.min(
       HOVER_EXPAND_DELAY_MAX,
@@ -578,6 +824,12 @@ export function migrateSettings(data: unknown): LineActionsSettings {
     ),
     selectionEnabled: obj.selectionEnabled ?? true,
     selectionTrigger: obj.selectionTrigger === "button" ? "button" : "auto",
+    // v19：新字段，存量配置缺省补默认开启；双击文字的行为不受此项控制
+    doubleClickToolbar: obj.doubleClickToolbar !== false,
+    selectionToolbarLimit:
+      typeof rawLimit === "number" && Number.isFinite(rawLimit)
+        ? Math.min(SELECTION_TOOLBAR_LIMIT_MAX, Math.max(SELECTION_TOOLBAR_LIMIT_MIN, Math.round(rawLimit)))
+        : DEFAULT_SELECTION_TOOLBAR_LIMIT,
     locale: normalizeLocale(obj.locale),
   };
 
@@ -658,6 +910,28 @@ export function migrateSettings(data: unknown): LineActionsSettings {
       categories = upgradeCategories(categories, V14_NEW_COMMAND_IDS);
       categories = applyV12InsertOrder(categories);
     }
+    // v15：移除上移/下移此行与切换任务状态/重命名标题；
+    // 补齐并打开与上一行/下一行交换、插入分割线/表格/数学块，最后按插入顺序归位。
+    if (fromVersion < 15) {
+      categories = applyV15CommandChanges(categories);
+    }
+    // v16：为存量配置的插入分类补上默认分隔条锚点（此前是渲染时硬编码画的那条线）。
+    // 只在该分类没有分隔条时补，尊重用户将来可能的自定义；其它分类保持无分隔条。
+    if (fromVersion < 16) {
+      categories = categories.map((cat) => {
+        if (cat.id !== "d-insert" || (cat.dividerBefore && cat.dividerBefore.length > 0)) return cat;
+        const anchor = cat.commands.find((cmd) => INSERT_BLOCK_COMMAND_IDS.has(cmd.id))?.id;
+        return { ...cat, dividerBefore: anchor ? [anchor] : [] };
+      });
+    }
+    // v17：四类默认分隔条 + 调整分类顺序归位（合并已有分隔条，不删用户自定义）
+    if (fromVersion < 17) {
+      categories = applyV17Defaults(categories);
+    }
+    // v18：给 e-wrap 分类下的 wrap 命令打上选区工具条显示标记，保证升级后一级外观不变
+    if (fromVersion < 18) {
+      categories = applyV18Defaults(categories);
+    }
     return { ...base, categories, schemaVersion: CURRENT_SCHEMA_VERSION };
   }
 
@@ -674,15 +948,17 @@ export function migrateSettings(data: unknown): LineActionsSettings {
 }
 
 export const DEFAULT_SETTINGS: LineActionsSettings = {
-  toolbarPosition: "below",
+  toolbarPosition: "above",
   toolbarGap: DEFAULT_TOOLBAR_GAP,
-  triggerMode: "click",
+  triggerMode: "hover",
   submenuMode: "click",
-  toolbarLayout: "single",
+  toolbarLayout: "double",
   commandDisplayMode: "icon",
   hoverExpandDelay: DEFAULT_HOVER_EXPAND_DELAY,
   selectionEnabled: true,
   selectionTrigger: "auto",
+  doubleClickToolbar: true,
+  selectionToolbarLimit: DEFAULT_SELECTION_TOOLBAR_LIMIT,
   locale: "auto",
   categories: makeDefaultCategories(),
   schemaVersion: CURRENT_SCHEMA_VERSION,

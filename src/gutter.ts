@@ -72,7 +72,7 @@ function markerSpecFor(text: string): MarkerSpec {
  * 表格、代码块、embed 等实时预览块都走这条路径；posAtCoords 在 widget 内部会返回 null，
  * 因此必须逐层解析 DOM 才能拿到 widget 的可视矩形。
  */
-function topWidgetAt(content: Element, node: EventTarget | null): HTMLElement | null {
+export function topWidgetAt(content: Element, node: EventTarget | null): HTMLElement | null {
   if (!(node instanceof Element) || node === content || !content.contains(node)) return null;
   if (node.closest(".cm-line")) return null;
   let element: HTMLElement | null = node as HTMLElement;
@@ -84,6 +84,8 @@ function topWidgetAt(content: Element, node: EventTarget | null): HTMLElement | 
 let badgeEl: HTMLElement | null = null;
 let badgeView: EditorView | null = null;
 let badgeFrom: number | null = null;
+/** 当前所锚定行的正文实际起始 x，用于浮层与正文之间的"走廊"判定 */
+let badgeAnchorLeft: number | null = null;
 
 /** 拖拽手柄为纯装饰占位：命中它时不触发工具栏的 hover/click 行为 */
 function isGripTarget(target: EventTarget | null): boolean {
@@ -108,10 +110,11 @@ function pointerOnGrip(event: MouseEvent): boolean {
   );
 }
 
-function hideBadge(): void {
+export function hideBadge(): void {
   badgeEl?.classList.remove("is-visible");
   badgeView = null;
   badgeFrom = null;
+  badgeAnchorLeft = null;
 }
 
 /**
@@ -173,6 +176,7 @@ function showBadge(
   plugin: LineActionsPlugin,
   view: EditorView,
   from: number,
+  anchorLeft: number,
   top: number,
   height: number,
 ): void {
@@ -197,14 +201,20 @@ function showBadge(
   badge.classList.add("is-visible");
   badge.setAttribute("aria-hidden", "false");
   const badgeWidth = badge.offsetWidth || 30;
-  const badgeHeight = badge.offsetHeight || 22;
-  const contentRect = view.contentDOM.getBoundingClientRect();
-  const left = Math.max(2, contentRect.left - badgeWidth - 2);
+  const badgeHeight = badge.offsetHeight || 18;
+  // 横向锚点改为"正文实际起始 x"，而不是 contentDOM 的外框左边。
+  // Minimal 等主题开启"易读行宽"时会给 .cm-content 加很大的左内边距：
+  // 外框左边紧贴文件浏览器边框，正文却从很远的地方才开始。
+  // 若按外框定位，badge 会落到编辑区之外（文件浏览器一侧），鼠标够不到就消失。
+  // 同时把 left 夹在编辑器可视范围内，确保 badge 始终处于可交互的编辑区内。
+  const editorRect = view.dom.getBoundingClientRect();
+  const left = Math.max(editorRect.left + 2, anchorLeft - badgeWidth - 2);
   badge.style.left = `${left}px`;
   badge.style.top = `${top + Math.max(0, (height - badgeHeight) / 2)}px`;
 
   badgeView = view;
   badgeFrom = from;
+  badgeAnchorLeft = anchorLeft;
 }
 
 export function createLineActionsExtension(plugin: LineActionsPlugin) {
@@ -257,13 +267,14 @@ export function createLineActionsExtension(plugin: LineActionsPlugin) {
           return;
         }
 
-        // 正文与浮层之间的走廊：鼠标经过时不要闪掉标记（否则无法移上去点击）
+        // 正文与浮层之间的走廊：鼠标经过时不要闪掉标记（否则无法移上去点击）。
+        // 右边界用"正文实际起始 x"而非 contentDOM 外框左边，避免大左内边距主题下走廊过宽/错位。
         if (badgeView === view && badgeEl && badgeEl.classList.contains("is-visible")) {
           const rect = badgeEl.getBoundingClientRect();
-          const contentLeft = view.contentDOM.getBoundingClientRect().left;
+          const textLeft = badgeAnchorLeft ?? view.contentDOM.getBoundingClientRect().left;
           if (
             event.clientX >= rect.left - 8 &&
-            event.clientX <= contentLeft + 12 &&
+            event.clientX <= textLeft + 12 &&
             event.clientY >= rect.top - 14 &&
             event.clientY <= rect.bottom + 14
           ) {
@@ -278,6 +289,7 @@ export function createLineActionsExtension(plugin: LineActionsPlugin) {
         }
 
         let from: number;
+        let anchorLeft: number;
         let anchorTop: number;
         let anchorHeight: number;
 
@@ -293,6 +305,7 @@ export function createLineActionsExtension(plugin: LineActionsPlugin) {
             return;
           }
           const rect = widget.getBoundingClientRect();
+          anchorLeft = rect.left;
           anchorTop = rect.top;
           anchorHeight = Math.min(rect.height, 40);
         } else {
@@ -307,11 +320,12 @@ export function createLineActionsExtension(plugin: LineActionsPlugin) {
             if (badgeView === view) hideBadge();
             return;
           }
+          anchorLeft = coords.left;
           anchorTop = coords.top;
           anchorHeight = coords.bottom - coords.top || 20;
         }
 
-        showBadge(plugin, view, from, anchorTop, anchorHeight);
+        showBadge(plugin, view, from, anchorLeft, anchorTop, anchorHeight);
       };
     },
   );

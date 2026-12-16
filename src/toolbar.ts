@@ -5,7 +5,7 @@ import type LineActionsPlugin from "./main";
 import { executeCommand } from "./actions";
 import { t, resolveCommandTitle, resolveCategoryLabel } from "./i18n";
 import type { CommandCategory, CustomCommand, ToolbarPosition } from "./settings";
-import { DEFAULT_TOOLBAR_GAP, shouldShowInsertDivider } from "./settings";
+import { buildCategoryRows, DEFAULT_TOOLBAR_GAP } from "./settings";
 
 let activeToolbar: HTMLElement | null = null;
 let activeCleanup: (() => void) | null = null;
@@ -370,16 +370,17 @@ export function openToolbar(
     buttons.push(back);
     toolbar.appendChild(back);
 
-    group.actions.forEach((action, index) => {
-      if (shouldShowInsertDivider(group.category.id, group.actions, index)) {
+    for (const row of buildCategoryRows(group.actions, new Set(group.category.dividerBefore ?? []))) {
+      if (row.type === "divider") {
         const divider = createEl("span");
         divider.className = "line-actions-group-divider";
         toolbar.appendChild(divider);
+        continue;
       }
-      const button = makeActionButton(action);
+      const button = makeActionButton(row.command);
       buttons.push(button);
       toolbar.appendChild(button);
-    });
+    }
     // 二级菜单末尾同样放设置按钮：即使鼠标"路过"误展开了二级，也能直接点到设置
     const settingsBtn = makeSettingsButton();
     buttons.push(settingsBtn);
@@ -401,16 +402,17 @@ export function openToolbar(
     const row = toolbar.querySelector<HTMLElement>("#line-actions-toolbar-commands-row");
     if (!row) return;
     row.empty();
-    group.actions.forEach((action, index) => {
-      if (shouldShowInsertDivider(group.category.id, group.actions, index)) {
+    for (const item of buildCategoryRows(group.actions, new Set(group.category.dividerBefore ?? []))) {
+      if (item.type === "divider") {
         const divider = createEl("span");
         divider.className = "line-actions-group-divider";
         row.appendChild(divider);
+        continue;
       }
-      const button = makeActionButton(action, "sel");
+      const button = makeActionButton(item.command, "sel");
       buttons.push(button);
       row.appendChild(button);
-    });
+    }
   };
 
   /**

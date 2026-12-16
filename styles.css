@@ -41,17 +41,17 @@ body .cm-gutters-before:has(> .line-actions-gutter) > .cm-gutter.cm-lineNumbers 
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 20px;
-  min-height: 20px;
+  min-width: 16px;
+  min-height: 13px;
   font-family: var(--font-monospace);
-  font-size: 13px;
+  font-size: 11px;
   font-weight: 700;
-  line-height: 1.2;
+  line-height: 1;
   color: var(--text-normal);
   background-color: transparent;
   border: 1px solid transparent;
-  border-radius: 4px;
-  padding: 2px 2px;
+  border-radius: 3px;
+  padding: 1px 2px;
   cursor: pointer;
   user-select: none;
   white-space: nowrap;
@@ -63,8 +63,8 @@ body .cm-gutters-before:has(> .line-actions-gutter) > .cm-gutter.cm-lineNumbers 
 
 /* 三字符标记（[ ] / </>）压缩显示，让 gutter 保持原来的窄宽度 */
 .line-actions-button-compact {
-  padding: 2px 2px;
-  font-size: 11px;
+  padding: 1px 2px;
+  font-size: 10px;
   letter-spacing: -0.2px;
 }
 
@@ -82,11 +82,11 @@ body .cm-gutters-before:has(> .line-actions-gutter) > .cm-gutter.cm-lineNumbers 
   display: none;
   align-items: center;
   gap: 2px;
-  padding: 2px 4px;
+  padding: 1px 3px;
   /* 实底兜底；支持 color-mix 的客户端由下方 @supports 覆盖为可调透明度 */
   background-color: var(--background-primary);
   border: 1px solid var(--background-modifier-border);
-  border-radius: 6px;
+  border-radius: 5px;
   box-shadow: 0 1px 4px var(--background-modifier-box-shadow, rgba(0, 0, 0, 0.2));
   line-height: 0;
 }
@@ -105,13 +105,13 @@ body .cm-gutters-before:has(> .line-actions-gutter) > .cm-gutter.cm-lineNumbers 
 /* 拖拽手柄：纯装饰占位，与标记同为卡片内容；六点 grip（2 列 × 3 行），风格与标记统一 */
 .line-actions-grip {
   display: inline-block;
-  width: 10px;
-  height: 20px;
+  width: 8px;
+  height: 14px;
   flex: 0 0 auto;
-  background-image: radial-gradient(circle, currentColor 1.3px, transparent 1.4px);
-  background-size: 5px 5px;
+  background-image: radial-gradient(circle, currentColor 1px, transparent 1.1px);
+  background-size: 4px 4px;
   background-repeat: repeat;
-  background-position: 0 2.5px;
+  background-position: 0 1px;
   color: var(--text-muted);
   /* 点保留放大后的尺寸，但降低不透明度，视觉上更轻盈 */
   opacity: 0.7;
@@ -324,6 +324,7 @@ body .cm-gutters-before:has(> .line-actions-gutter) > .cm-gutter.cm-lineNumbers 
 
 /* 分组卡片 */
 .la-settings-card {
+  position: relative;
   background-color: var(--background-secondary);
   border-radius: 10px;
   padding: 18px 20px;
@@ -419,6 +420,7 @@ body .cm-gutters-before:has(> .line-actions-gutter) > .cm-gutter.cm-lineNumbers 
 
 /* 行：左说明 / 右控件 */
 .la-settings-row {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 16px;
@@ -534,7 +536,101 @@ body .cm-gutters-before:has(> .line-actions-gutter) > .cm-gutter.cm-lineNumbers 
 }
 
 .la-settings-addcat {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   margin-bottom: 16px;
+}
+
+/* 恢复默认顺序：与新建分类并排，弱化样式 */
+.la-reset-order {
+  border-style: solid;
+  color: var(--text-faint);
+}
+
+/* ── 拖动排序：把手 / 插入位置指示 / 分隔条行 ── */
+.la-drag-grip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 16px;
+  height: 22px;
+  color: var(--text-faint);
+  cursor: grab;
+  border-radius: 4px;
+}
+
+.la-drag-grip .svg-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.la-drag-grip:hover,
+.la-drag-grip:focus-visible {
+  color: var(--text-normal);
+  background-color: var(--background-modifier-hover);
+  outline: none;
+}
+
+.la-drag-grip:active {
+  cursor: grabbing;
+}
+
+/* 拖动中的行淡化；drop-above/drop-below 画出插入位置细线 */
+.la-settings-card.is-dragging,
+.la-settings-row.is-dragging {
+  opacity: 0.45;
+}
+
+.la-settings-card.drop-above::before,
+.la-settings-row.drop-above::before,
+.la-settings-card.drop-below::after,
+.la-settings-row.drop-below::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background-color: var(--interactive-accent, var(--text-accent));
+  border-radius: 2px;
+  z-index: 2;
+}
+
+.la-settings-card.drop-above::before,
+.la-settings-row.drop-above::before {
+  top: -1px;
+}
+
+.la-settings-card.drop-below::after,
+.la-settings-row.drop-below::after {
+  bottom: -1px;
+}
+
+/* 分隔条行：整行弱化，标题用等宽竖线符号提示 */
+.la-divider-row .la-settings-row-title {
+  color: var(--text-faint);
+  font-family: var(--font-monospace);
+}
+
+.la-divider-row .la-settings-row-desc {
+  color: var(--text-faint);
+}
+
+/* 卡片底部：新建命令 + 添加分隔条 并排 */
+.la-settings-addrow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.la-settings-addrow .la-addcmd {
+  flex: 1 1 auto;
+  width: auto;
+}
+
+.la-adddivider {
+  flex: 0 0 auto;
 }
 
 .la-settings-add-btn {
@@ -1033,6 +1129,30 @@ body .cm-gutters-before:has(> .line-actions-gutter) > .cm-gutter.cm-lineNumbers 
   height: 18px;
   margin: 0 3px;
   background-color: var(--background-modifier-border);
+}
+
+/* 一级工具条的展开/收起按钮（▸/◂），与 28px 图标按钮等高 */
+.line-actions-sel-expand {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 28px;
+  padding: 0;
+  font-family: var(--font-ui);
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+  border: none;
+  border-radius: 5px;
+  background-color: transparent;
+  cursor: pointer;
+}
+
+.line-actions-sel-expand:hover,
+.line-actions-sel-expand:focus-visible {
+  background-color: var(--background-modifier-hover);
+  color: var(--text-normal);
+  outline: none;
 }
 
 /* 插入分类：行内插入组与整行/块操作组之间的竖分隔线（行首二级菜单 + 选区面板共用） */

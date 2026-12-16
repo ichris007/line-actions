@@ -5,8 +5,14 @@ import { executeBlockCommand, executeCommand, executeWrapCommand } from "./actio
 import { renderCommandIcon } from "./icon";
 import { t, resolveCommandTitle, resolveCategoryLabel } from "./i18n";
 import type { CommandCategory, CustomCommand } from "./settings";
-import { shouldShowInsertDivider } from "./settings";
-import { closeToolbar } from "./toolbar";
+import {
+  buildCategoryRows,
+  DEFAULT_SELECTION_TOOLBAR_LIMIT,
+  SELECTION_TOOLBAR_LIMIT_MAX,
+  SELECTION_TOOLBAR_LIMIT_MIN,
+} from "./settings";
+import { closeToolbar, openToolbar } from "./toolbar";
+import { hideBadge, topWidgetAt } from "./gutter";
 
 /** 选区快照：面板弹出时锁定，避免点击浮层导致编辑器失焦、选区丢失 */
 interface SelectionSnapshot {
@@ -29,6 +35,8 @@ let activeTriggerButton: HTMLElement | null = null;
 let triggerCleanup: (() => void) | null = null;
 /** 方案 A 二级面板当前展开的分类 id；关闭面板时清空 */
 let activeSelectionCategoryId: string | null = null;
+/** 一级工具条是否已就地展开全部标记命令；关闭面板时重置 */
+let selectionToolbarExpanded = false;
 
 /** 面板刚弹出时忽略滚动的宽限期（拖拽选区结束常伴随惯性滚动），避免刚弹出就被关掉 */
 const SCROLL_GRACE_MS = 500;
@@ -65,6 +73,7 @@ export function closeSelectionPanel(): void {
   }
   activeSnapshot = null;
   activeSelectionCategoryId = null;
+  selectionToolbarExpanded = false;
   // 小按钮与面板互斥：关闭面板时也收起小按钮
   if (triggerCleanup) {
     triggerCleanup();
@@ -86,11 +95,44 @@ function enabledCategories(plugin: LineActionsPlugin): CommandCategory[] {
     .filter((cat) => cat.commands.length > 0);
 }
 
-/** 取当前启用的选区格式命令（选区格式分类里的 wrap 命令），供一级快捷按钮用 */
-function wrapCommands(plugin: LineActionsPlugin): CustomCommand[] {
-  const category = plugin.settings.categories.find((cat) => cat.id === "e-wrap");
-  if (!category) return [];
-  return category.commands.filter((cmd) => cmd.enabled && cmd.type === "wrap");
+/**
+ * 选区工具条一级的两组命令：
+ * - original：e-wrap（选区格式）分类下的命令——升级前原生就在一级工具条的那批，
+ *   v18 迁移也只对这一分类打标，因此把它视为"原有命令"，始终排在前面；
+ * - added：其它分类中用户通过「显示在选区工具条中」开关新加入的命令，排在后面。
+ * 各组内部仍按用户已拖好的分类顺序 + 命令顺序排列。
+ */
+interface SelectionToolbarGroups {
+  original: CustomCommand[];
+  added: CustomCommand[];
+}
+
+function selectionToolbarCommands(plugin: LineActionsPlugin): SelectionToolbarGroups {
+  const original: CustomCommand[] = [];
+  const added: CustomCommand[] = [];
+  for (const category of plugin.settings.categories) {
+    for (const command of category.commands) {
+      if (!command.enabled || !command.showInSelectionToolbar) continue;
+      if (category.id === "e-wrap") original.push(command);
+      else added.push(command);
+    }
+  }
+  return { original, added };
+}
+
+/**
+ * 选区命令的统一执行分派：wrap 走 runWrap（保留快照、可连续叠加、不关面板），
+ * block 走 runBlockCommand、其余走 runLineCommand（后两者执行后关闭面板）。
+ * 一级工具条与二级分类面板共用，避免两处各写一遍。
+ */
+function runSelectionCommand(plugin: LineActionsPlugin, command: CustomCommand): void {
+  if (command.type === "wrap") {
+    runWrap(command);
+  } else if (command.type === "block") {
+    runBlockCommand(plugin, command);
+  } else {
+    runLineCommand(plugin, command);
+  }
 }
 
 /** 让选区面板执行一条包裹命令，并把选区快照更新为新范围（支持连续叠加） */
@@ -219,7 +261,35 @@ function makeMoreButton(plugin: LineActionsPlugin): HTMLButtonElement {
   return button;
 }
 
-/** 渲染一级：更多命令按钮 + 横排格式快捷按钮（wrap） */
+/**
+ * 构造一级工具条的展开/收起按钮（▸/◂），就地切换是否显示全部标记命令。
+ * 复用二级命令按钮的样式，仅在总数超过上限时出现。
+ */
+function makeExpandButton(expanded: boolean, onToggle: () => void): HTMLButtonElement {
+  const button = createEl("button");
+  button.className = "line-actions-sel-expand";
+  button.type = "button";
+  const tip = expanded ? t("selectionCollapseTip") : t("selectionExpandTip");
+  button.setAttribute("aria-label", tip);
+  button.title = tip;
+  button.textContent = expanded ? "◂" : "▸";
+  button.addEventListener("mousedown", (e) => e.preventDefault());
+  button.addEventListener("click", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    onToggle();
+  });
+  return button;
+}
+
+/** 构造一级工具条的竖分隔线：更多按钮后、原有命令与新增命令之间各一条 */
+function makeToolbarDivider(): HTMLSpanElement {
+  const divider = createEl("span");
+  divider.className = "line-actions-sel-divider";
+  return divider;
+}
+
+/** 渲染一级：更多命令按钮 + 原有命令 + 分隔线 + 新加入命令（超出上限可就地展开） */
 function renderRoot(plugin: LineActionsPlugin): void {
   const panel = activePanel;
   if (!panel) return;
@@ -227,18 +297,44 @@ function renderRoot(plugin: LineActionsPlugin): void {
   panel.empty();
 
   panel.appendChild(makeMoreButton(plugin));
+  panel.appendChild(makeToolbarDivider());
 
-  const divider = createEl("span");
-  divider.className = "line-actions-sel-divider";
-  panel.appendChild(divider);
+  const groups = selectionToolbarCommands(plugin);
+  // 原有在前、新加入在后；显示数量上限作用于合并后的总数
+  const all = [...groups.original, ...groups.added];
+  const rawLimit = plugin.settings.selectionToolbarLimit ?? DEFAULT_SELECTION_TOOLBAR_LIMIT;
+  const limit = Math.min(
+    SELECTION_TOOLBAR_LIMIT_MAX,
+    Math.max(SELECTION_TOOLBAR_LIMIT_MIN, Math.round(rawLimit)),
+  );
+  const overflow = all.length > limit;
+  const visible = selectionToolbarExpanded || !overflow ? all : all.slice(0, limit);
 
-  const commands = wrapCommands(plugin);
-  if (commands.length === 0) {
+  if (all.length === 0) {
     panel.createSpan({ cls: "line-actions-sel-empty", text: t("noCommands") });
   }
   const asText = plugin.settings.commandDisplayMode === "text";
-  for (const command of commands) {
-    panel.appendChild(makeCommandButton(command, () => runWrap(command), asText));
+  const originalCount = groups.original.length;
+  visible.forEach((command, index) => {
+    // 只在两组都有命令可见时，于交界处插入分隔线（第一条新增命令之前）
+    if (index === originalCount && originalCount > 0) {
+      panel.appendChild(makeToolbarDivider());
+    }
+    panel.appendChild(
+      makeCommandButton(
+        command,
+        () => runSelectionCommand(plugin, command),
+        asText,
+      ),
+    );
+  });
+  if (overflow) {
+    panel.appendChild(
+      makeExpandButton(selectionToolbarExpanded, () => {
+        selectionToolbarExpanded = !selectionToolbarExpanded;
+        renderRoot(plugin);
+      }),
+    );
   }
 
   relocate();
@@ -355,23 +451,23 @@ function fillCategoryCommands(
   category: CommandCategory,
 ): void {
   const asText = plugin.settings.commandDisplayMode === "text";
-  category.commands.forEach((command, index) => {
-    if (shouldShowInsertDivider(category.id, category.commands, index)) {
+  for (const item of buildCategoryRows(category.commands, new Set(category.dividerBefore ?? []))) {
+    if (item.type === "divider") {
       const divider = createEl("span");
       divider.className = "line-actions-group-divider";
       row.appendChild(divider);
+      continue;
     }
-    const onRun = (): void => {
-      if (command.type === "wrap") {
-        runWrap(command);
-      } else if (command.type === "block") {
-        runBlockCommand(plugin, command);
-      } else {
-        runLineCommand(plugin, command);
-      }
-    };
-    row.appendChild(makeCommandButton(command, onRun, asText, "line-actions-sel-type-item"));
-  });
+    const command = item.command;
+    row.appendChild(
+      makeCommandButton(
+        command,
+        () => runSelectionCommand(plugin, command),
+        asText,
+        "line-actions-sel-type-item",
+      ),
+    );
+  }
 }
 
 /**
@@ -538,6 +634,9 @@ export function createSelectionExtension(plugin: LineActionsPlugin) {
        */
       private dragSelection: { from: number; to: number } | null = null;
 
+      /** 双击延迟计时器：等待浏览器原生选词完成；destroy 时清理 */
+      private dblclickTimer: number | null = null;
+
       /** CM6 每次状态更新时记录拖拽中的选区（此刻选区尚未被失焦清空） */
       update(): void {
         if (!this.dragFromEditor) return;
@@ -600,6 +699,50 @@ export function createSelectionExtension(plugin: LineActionsPlugin) {
         else run(); // 编辑器外：同步读取
       }
 
+      /**
+       * 双击编辑区域：
+       * - 双击到文字时浏览器会原生选词 → 有选区 → 交给现有 mouseup 链路弹选区面板/小按钮，
+       *   这里不动作（也不取消它的计时器，否则选区面板不弹）；
+       * - 双击到空白/未选中区域 → 无选区 → 弹当前行工具栏。
+       * 延迟约 50ms 等原生选词稳定后再判定，与 mouseup 的 defer 一帧天然错开、互不覆盖。
+       */
+      private handleDoubleClick(event: MouseEvent): void {
+        if (!plugin.settings.doubleClickToolbar) return;
+        if (!plugin.settings.selectionEnabled) return;
+        // 点在浮层内（行首工具栏/选区面板/badge）时不触发
+        const target = event.target as HTMLElement | null;
+        if (target?.closest(".line-actions-toolbar, .line-actions-selection-panel, .line-actions-badge")) {
+          return;
+        }
+        if (this.dblclickTimer !== null) window.clearTimeout(this.dblclickTimer);
+        this.dblclickTimer = window.setTimeout(() => {
+          this.dblclickTimer = null;
+          // 选区非空：双击文字的场景，交给 mouseup 链路，不干预
+          if (this.resolveSelectionNow()) return;
+
+          const view = this.view;
+          let from: number | null = null;
+          const widget = topWidgetAt(view.contentDOM, event.target);
+          if (widget) {
+            // 代码块/表格/embed：源码位置只用于确定"操作哪一块"
+            try {
+              from = view.state.doc.lineAt(view.posAtDOM(widget)).from;
+            } catch {
+              from = null;
+            }
+          } else {
+            const pos = view.posAtCoords({ x: event.clientX, y: event.clientY });
+            if (pos !== null) from = view.state.doc.lineAt(pos).from;
+          }
+          if (from === null) return;
+
+          // 与行首 badge 共用同一个行工具栏，先收掉 badge 避免双层并存；
+          // openToolbar 内部已 closeToolbar + 关闭二级菜单，保证浮层互斥。
+          hideBadge();
+          openToolbar(plugin, view, from, event);
+        }, 50);
+      }
+
       /** 编辑器外松手：起点在本编辑器内则立即弹面板 */
       private readonly onWindowMouseUp = (event: MouseEvent): void => {
         const fromEditor = this.dragFromEditor;
@@ -632,16 +775,27 @@ export function createSelectionExtension(plugin: LineActionsPlugin) {
       destroy(): void {
         window.removeEventListener("mousedown", this.onWindowMouseDown, true);
         window.removeEventListener("mouseup", this.onWindowMouseUp, true);
+        if (this.dblclickTimer !== null) {
+          window.clearTimeout(this.dblclickTimer);
+          this.dblclickTimer = null;
+        }
       }
 
       mouseup(): void {
         this.handleSelection();
+      }
+
+      dblclick(event: MouseEvent): void {
+        this.handleDoubleClick(event);
       }
     },
     {
       eventHandlers: {
         mouseup(_event: MouseEvent): void {
           this.mouseup();
+        },
+        dblclick(event: MouseEvent): void {
+          this.dblclick(event);
         },
         keyup(event: KeyboardEvent): void {
           // Shift + 方向键的键盘选区，松开方向键时同样弹出

@@ -36,11 +36,16 @@ import {
   DEFAULT_SETTINGS,
   DEFAULT_HOVER_EXPAND_DELAY,
   DEFAULT_TOOLBAR_GAP,
+  DEFAULT_SELECTION_TOOLBAR_LIMIT,
   HOVER_EXPAND_DELAY_MAX,
   HOVER_EXPAND_DELAY_MIN,
+  SELECTION_TOOLBAR_LIMIT_MAX,
+  SELECTION_TOOLBAR_LIMIT_MIN,
   TOOLBAR_GAP_MAX,
   TOOLBAR_GAP_MIN,
   migrateSettings,
+  moveItem,
+  restoreDefaultOrder,
   type CommandDisplayMode,
   type CommandType,
   type CustomCommand,
@@ -199,6 +204,10 @@ function swap<T>(arr: T[], i: number, j: number): void {
   arr[i] = b;
   arr[j] = a;
 }
+
+/** 拖拽排序会话：id 区分不同列表（分类/各分类命令行），index 是被拖动项在自身列表中的下标 */
+let dragSessionSeq = 0;
+const dragFromStore: { id: number | null; index: number | null } = { id: null, index: null };
 
 class LineActionsSettingTab extends PluginSettingTab {
   private contentEl: HTMLElement | null = null;
@@ -475,6 +484,183 @@ class LineActionsSettingTab extends PluginSettingTab {
         );
       },
     });
+    // 双击空白处显示当前行工具栏（双击文字仍走上面的选区设置）
+    this.row(selRows, {
+      title: t("setDoubleClickToolbar"),
+      desc: t("descDoubleClickToolbar"),
+      fill: (control) => {
+        new Setting(control).addToggle((toggle) =>
+          toggle.setValue(this.plugin.settings.doubleClickToolbar !== false).onChange(async (value) => {
+            this.plugin.settings.doubleClickToolbar = value;
+            await this.plugin.saveSettings();
+          }),
+        );
+      },
+    });
+    // 选区工具条一级显示数量（滑块 + 数字输入）
+    this.row(selRows, {
+      title: t("setSelectionToolbarLimit"),
+      desc: t("descSelectionToolbarLimit"),
+      fill: (control) => {
+        const current = (): number => {
+          const value = this.plugin.settings.selectionToolbarLimit;
+          return typeof value === "number" && Number.isFinite(value)
+            ? Math.min(SELECTION_TOOLBAR_LIMIT_MAX, Math.max(SELECTION_TOOLBAR_LIMIT_MIN, value))
+            : DEFAULT_SELECTION_TOOLBAR_LIMIT;
+        };
+        let sliderComponent: SliderComponent | null = null;
+        const numberInput = control.createEl("input", {
+          type: "number",
+          cls: "la-gap-number",
+        });
+        numberInput.min = String(SELECTION_TOOLBAR_LIMIT_MIN);
+        numberInput.max = String(SELECTION_TOOLBAR_LIMIT_MAX);
+        numberInput.step = "1";
+        numberInput.value = String(current());
+
+        const apply = async (raw: number, syncSlider: boolean): Promise<void> => {
+          if (!Number.isFinite(raw)) {
+            numberInput.value = String(current());
+            return;
+          }
+          const value = Math.min(
+            SELECTION_TOOLBAR_LIMIT_MAX,
+            Math.max(SELECTION_TOOLBAR_LIMIT_MIN, Math.round(raw)),
+          );
+          this.plugin.settings.selectionToolbarLimit = value;
+          numberInput.value = String(value);
+          if (syncSlider) sliderComponent?.setValue(value);
+          closeSelectionPanel();
+          await this.plugin.saveSettings();
+        };
+
+        new Setting(control).addSlider((slider) => {
+          sliderComponent = slider;
+          slider
+            .setLimits(SELECTION_TOOLBAR_LIMIT_MIN, SELECTION_TOOLBAR_LIMIT_MAX, 1)
+            .setValue(current())
+            .setDynamicTooltip()
+            .onChange((value) => {
+              void apply(value, false);
+            });
+        });
+        numberInput.addEventListener("change", () => {
+          void apply(Number(numberInput.value), true);
+        });
+      },
+    });
+  }
+
+  /** 拖拽排序的把手：draggable=true，键盘方向键也可移动（无障碍） */
+  private dragGrip(parent: HTMLElement, onMove: (delta: number) => void): HTMLElement {
+    const grip = parent.createSpan({
+      cls: "la-drag-grip",
+      attr: { "aria-label": t("dragReorderTip"), title: t("dragReorderTip"), draggable: "true" },
+    });
+    setIcon(grip, "grip-vertical");
+    grip.tabIndex = 0;
+    grip.addEventListener("keydown", (event) => {
+      if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+      event.preventDefault();
+      onMove(event.key === "ArrowUp" ? -1 : 1);
+    });
+    return grip;
+  }
+
+  /**
+   * 给一组行元素挂上 HTML5 拖拽排序：grip 是唯一拖动把手，行本身是放置目标。
+   * dragover 时按鼠标在行的上/下半区切换 drop-above/drop-below 指示插入位置；
+   * drop 时把 from 项移到 insertBefore 之前，moveItem 处理"向下拖下标前移"的修正。
+   * 每张卡片和其内部命令行都是放置目标，故用共享 session 限定只有发起组响应，
+   * 并在 drop 时阻止冒泡，避免一次拖动触发两层排序。
+   */
+  private bindDragSort(
+    rows: HTMLElement[],
+    onDrop: (from: number, insertBefore: number) => void,
+  ): void {
+    const sessionId = ++dragSessionSeq;
+    rows.forEach((row, index) => {
+      const grip = row.querySelector<HTMLElement>(".la-drag-grip");
+      if (!grip) return;
+      grip.addEventListener("dragstart", (event) => {
+        event.stopPropagation();
+        dragFromStore.id = sessionId;
+        dragFromStore.index = index;
+        row.addClass("is-dragging");
+        if (event.dataTransfer) {
+          event.dataTransfer.effectAllowed = "move";
+          event.dataTransfer.setData("text/plain", `${sessionId}:${index}`);
+          event.dataTransfer.setDragImage(row, 12, row.offsetHeight / 2);
+        }
+      });
+      grip.addEventListener("dragend", () => {
+        rows.forEach((item) => item.removeClass("is-dragging", "drop-above", "drop-below"));
+        if (dragFromStore.id !== sessionId) return;
+        dragFromStore.id = null;
+        dragFromStore.index = null;
+      });
+      row.addEventListener("dragover", (event) => {
+        if (dragFromStore.id !== sessionId) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+        const rect = row.getBoundingClientRect();
+        const below = event.clientY > rect.top + rect.height / 2;
+        row.toggleClass("drop-above", !below);
+        row.toggleClass("drop-below", below);
+      });
+      row.addEventListener("dragleave", () => row.removeClass("drop-above", "drop-below"));
+      row.addEventListener("drop", (event) => {
+        if (dragFromStore.id !== sessionId) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const rect = row.getBoundingClientRect();
+        const below = event.clientY > rect.top + rect.height / 2;
+        const from = dragFromStore.index;
+        dragFromStore.id = null;
+        dragFromStore.index = null;
+        if (from !== null) onDrop(from, index + (below ? 1 : 0));
+      });
+    });
+  }
+
+  /**
+   * 分类内命令 + 分隔条的统一可拖动序列。
+   * 每个元素：command 指向原命令对象；divider 表示"锚定到紧随其后的命令"，
+   * 用 anchor 记录当时锚点，落位后重建为 dividerBefore。
+   */
+  private commandDisplayItems(cat: { commands: CustomCommand[]; dividerBefore?: string[] }): (
+    | { type: "command"; command: CustomCommand }
+    | { type: "divider"; anchor: string }
+  )[] {
+    const dividers = new Set(cat.dividerBefore ?? []);
+    const items: ({ type: "command"; command: CustomCommand } | { type: "divider"; anchor: string })[] = [];
+    cat.commands.forEach((command) => {
+      if (dividers.has(command.id)) items.push({ type: "divider", anchor: command.id });
+      items.push({ type: "command", command });
+    });
+    return items;
+  }
+
+  /** 把拖动后的展示序列写回命令顺序 + 分隔条锚点（连续分隔条去重、结尾分隔条丢弃） */
+  private applyCommandDisplayItems(
+    cat: { commands: CustomCommand[]; dividerBefore?: string[] },
+    items: ({ type: "command"; command: CustomCommand } | { type: "divider"; anchor: string })[],
+  ): void {
+    const commands: CustomCommand[] = [];
+    const dividerBefore: string[] = [];
+    items.forEach((item, index) => {
+      if (item.type === "command") {
+        commands.push(item.command);
+        return;
+      }
+      // 分隔条锚定到紧随其后的命令；结尾没有后继则丢弃这条多余分隔条
+      const next = items[index + 1];
+      const anchor = next?.type === "command" ? next.command.id : undefined;
+      if (anchor && !dividerBefore.includes(anchor)) dividerBefore.push(anchor);
+    });
+    cat.commands = commands;
+    cat.dividerBefore = dividerBefore;
   }
 
   /** 命令 Tab：每个分类一张可折叠卡片，管理分类与命令 */
@@ -497,6 +683,21 @@ class LineActionsSettingTab extends PluginSettingTab {
       }).open();
     });
 
+    // 恢复默认顺序：只重排不删除，自建项保留在末尾
+    const resetBtn = addCatRow.createEl("button", {
+      cls: "la-settings-add-btn la-reset-order",
+      attr: { type: "button", title: t("resetOrderTip") },
+    });
+    setIcon(resetBtn.createSpan(), "rotate-ccw");
+    resetBtn.createSpan({ text: t("resetOrder") });
+    resetBtn.addEventListener("click", () => {
+      new ConfirmModal(this.app, t("confirmResetOrder"), async () => {
+        this.plugin.settings.categories = restoreDefaultOrder(this.plugin.settings.categories);
+        await this.plugin.saveSettings();
+        this.rebuild();
+      }).open();
+    });
+
     if (cats.length === 0) {
       body.createDiv({
         cls: "la-settings-empty",
@@ -505,23 +706,34 @@ class LineActionsSettingTab extends PluginSettingTab {
       return;
     }
 
+    const cardRows: HTMLElement[] = [];
     cats.forEach((cat, catIndex) => {
       const collapsed = this.isGroupCollapsed(cat.id);
       const card = body.createDiv({ cls: "la-settings-card" });
+      cardRows.push(card);
 
-      // 通栏标题条：chevron + 分类名 + 命令数 + 编辑/删除/排序按钮
+      // 通栏标题条：拖动把手 + chevron + 分类名 + 命令数 + 编辑/删除按钮
       const header = card.createEl("button", {
         cls: "la-group-header",
         attr: { type: "button", "aria-expanded": collapsed ? "false" : "true" },
       });
+      const grip = this.dragGrip(header, (delta) => {
+        const to = catIndex + delta;
+        if (to < 0 || to >= cats.length) return;
+        // moveItem 的 insertBefore 按拖动前的列表计：上移插到 from-1 前，下移插到 from+2 前
+        this.plugin.settings.categories = moveItem(cats, catIndex, delta < 0 ? catIndex - 1 : catIndex + 2);
+        void this.plugin.saveSettings().then(() => this.rebuild());
+      });
+      grip.addEventListener("click", (event) => event.stopPropagation());
       const chevron = header.createSpan({ cls: "la-group-chevron" });
       setIcon(chevron, collapsed ? "chevron-right" : "chevron-down");
       header.createSpan({ cls: "la-group-title", text: resolveCategoryLabel(cat.id, cat.label) });
       header.createSpan({ cls: "la-group-count", text: `${cat.commands.length} ${t("itemUnit")}` });
 
-      // 折叠点击：忽略点在小按钮上的冒泡
+      // 折叠点击：忽略点在小按钮/把手上的冒泡
       header.addEventListener("click", (event) => {
-        if ((event.target as HTMLElement).closest(".la-icon-btn")) return;
+        const target = event.target as HTMLElement;
+        if (target.closest(".la-icon-btn") || target.closest(".la-drag-grip")) return;
         const next = !this.isGroupCollapsed(cat.id);
         this.groupCollapsed[cat.id] = next;
         content.toggleClass("is-collapsed", next);
@@ -539,20 +751,6 @@ class LineActionsSettingTab extends PluginSettingTab {
           this.rebuild();
         }).open();
       });
-      if (catIndex > 0) {
-        this.iconBtn(actions, "arrow-up", t("moveUpCategory"), (event) => {
-          event.stopPropagation();
-          swap(cats, catIndex - 1, catIndex);
-          void this.plugin.saveSettings().then(() => this.rebuild());
-        });
-      }
-      if (catIndex < cats.length - 1) {
-        this.iconBtn(actions, "arrow-down", t("moveDownCategory"), (event) => {
-          event.stopPropagation();
-          swap(cats, catIndex + 1, catIndex);
-          void this.plugin.saveSettings().then(() => this.rebuild());
-        });
-      }
       this.iconBtn(actions, "trash", t("deleteCategory"), (event) => {
         event.stopPropagation();
         const label = resolveCategoryLabel(cat.id, cat.label);
@@ -571,51 +769,96 @@ class LineActionsSettingTab extends PluginSettingTab {
       content.toggleClass("is-collapsed", collapsed);
       const rows = content.createDiv({ cls: "la-settings-rows" });
 
-      if (cat.commands.length === 0) {
+      // 命令 + 分隔条的统一展示序列
+      const items = this.commandDisplayItems(cat);
+      if (items.length === 0) {
         rows.createDiv({ cls: "la-settings-empty-inline", text: t("noCommands") });
       }
-
-      cat.commands.forEach((cmd, cmdIndex) => {
-        this.row(rows, {
-          title: resolveCommandTitle(cmd.id, cmd.title),
-          desc: this.describeCommand(cmd),
-          fill: (control) => {
-            const holder = control.createDiv({ cls: "la-cmd-controls" });
-            new Setting(holder).addToggle((toggle) =>
-              toggle.setValue(cmd.enabled).onChange(async (value) => {
-                cmd.enabled = value;
-                await this.plugin.saveSettings();
-              }),
-            );
-            this.iconBtn(holder, "pencil", t("editCommand"), () => {
-              new CommandModal(this.app, cmd, async (updated) => {
-                Object.assign(cmd, updated);
-                await this.plugin.saveSettings();
-                this.rebuild();
-              }).open();
-            });
-            if (cmdIndex > 0) {
-              this.iconBtn(holder, "arrow-up", t("moveUpCommand"), () => {
-                swap(cat.commands, cmdIndex - 1, cmdIndex);
+      const itemRows: HTMLElement[] = [];
+      items.forEach((item, itemIndex) => {
+        let row: HTMLElement;
+        if (item.type === "divider") {
+          row = this.row(rows, {
+            title: t("dividerLabel"),
+            desc: t("dividerDesc"),
+            fill: (control) => {
+              const holder = control.createDiv({ cls: "la-cmd-controls" });
+              this.iconBtn(holder, "trash", t("deleteDivider"), () => {
+                const current = this.commandDisplayItems(cat);
+                current.splice(itemIndex, 1);
+                this.applyCommandDisplayItems(cat, current);
                 void this.plugin.saveSettings().then(() => this.rebuild());
               });
-            }
-            if (cmdIndex < cat.commands.length - 1) {
-              this.iconBtn(holder, "arrow-down", t("moveDownCommand"), () => {
-                swap(cat.commands, cmdIndex + 1, cmdIndex);
+            },
+          });
+          row.addClass("la-divider-row");
+        } else {
+          const cmd = item.command;
+          row = this.row(rows, {
+            title: resolveCommandTitle(cmd.id, cmd.title),
+            desc: this.describeCommand(cmd),
+            fill: (control) => {
+              const holder = control.createDiv({ cls: "la-cmd-controls" });
+              new Setting(holder).addToggle((toggle) =>
+                toggle.setValue(cmd.enabled).onChange(async (value) => {
+                  cmd.enabled = value;
+                  await this.plugin.saveSettings();
+                }),
+              );
+              this.iconBtn(holder, "pencil", t("editCommand"), () => {
+                new CommandModal(this.app, cmd, async (updated) => {
+                  Object.assign(cmd, updated);
+                  await this.plugin.saveSettings();
+                  this.rebuild();
+                }).open();
+              });
+              this.iconBtn(holder, "trash", t("deleteCommand"), () => {
+                cat.commands.splice(cat.commands.indexOf(cmd), 1);
                 void this.plugin.saveSettings().then(() => this.rebuild());
               });
-            }
-            this.iconBtn(holder, "trash", t("deleteCommand"), () => {
-              cat.commands.splice(cat.commands.indexOf(cmd), 1);
-              void this.plugin.saveSettings().then(() => this.rebuild());
-            });
-          },
+              // 行尾快捷入口：一键切换"显示在选区工具条中"（与编辑弹窗里的 Toggle 双入口并存）
+              const selTip = cmd.showInSelectionToolbar
+                ? t("toggleSelToolbarShown")
+                : t("toggleSelToolbarHidden");
+              const selBtn = this.iconBtn(
+                holder,
+                cmd.showInSelectionToolbar ? "eye" : "eye-off",
+                selTip,
+                () => {
+                  cmd.showInSelectionToolbar = !cmd.showInSelectionToolbar;
+                  const nowShown = cmd.showInSelectionToolbar === true;
+                  setIcon(selBtn, nowShown ? "eye" : "eye-off");
+                  const tip = nowShown
+                    ? t("toggleSelToolbarShown")
+                    : t("toggleSelToolbarHidden");
+                  selBtn.title = tip;
+                  selBtn.setAttribute("aria-label", tip);
+                  void this.plugin.saveSettings();
+                },
+              );
+            },
+          });
+        }
+        this.dragGrip(row, (delta) => {
+          const to = itemIndex + delta;
+          if (to < 0 || to >= items.length) return;
+          const current = this.commandDisplayItems(cat);
+          const next = moveItem(current, itemIndex, delta < 0 ? itemIndex - 1 : itemIndex + 2);
+          this.applyCommandDisplayItems(cat, next);
+          void this.plugin.saveSettings().then(() => this.rebuild());
         });
+        itemRows.push(row);
+      });
+      this.bindDragSort(itemRows, (from, insertBefore) => {
+        const current = this.commandDisplayItems(cat);
+        const next = moveItem(current, from, insertBefore);
+        this.applyCommandDisplayItems(cat, next);
+        void this.plugin.saveSettings().then(() => this.rebuild());
       });
 
-      // 卡片底部：新建命令
-      const addCmd = content.createEl("button", {
+      // 卡片底部：新建命令 + 添加分隔条
+      const foot = content.createDiv({ cls: "la-settings-addrow" });
+      const addCmd = foot.createEl("button", {
         cls: "la-settings-add-btn la-addcmd",
         attr: { type: "button" },
       });
@@ -629,6 +872,30 @@ class LineActionsSettingTab extends PluginSettingTab {
           this.rebuild();
         }).open();
       });
+      // 分隔条至少要有两条命令才有意义：锚点取当前最后一条命令，随后用户可拖动
+      if (cat.commands.length >= 2) {
+        const addDivider = foot.createEl("button", {
+          cls: "la-settings-add-btn la-adddivider",
+          attr: { type: "button", title: t("addDivider") },
+        });
+        setIcon(addDivider.createSpan(), "minus");
+        addDivider.createSpan({ text: t("addDivider") });
+        addDivider.addEventListener("click", () => {
+          const current = this.commandDisplayItems(cat);
+          const last = cat.commands[cat.commands.length - 1];
+          if (!last) return;
+          // 插到最后一条命令之前；若那里已有分隔条，moveItem 后连续锚点会自动合并
+          const insertAt = Math.max(0, current.length - 1);
+          const next = current.slice();
+          next.splice(insertAt, 0, { type: "divider", anchor: last.id });
+          this.applyCommandDisplayItems(cat, next);
+          void this.plugin.saveSettings().then(() => this.rebuild());
+        });
+      }
+    });
+    this.bindDragSort(cardRows, (from, insertBefore) => {
+      this.plugin.settings.categories = moveItem(cats, from, insertBefore);
+      void this.plugin.saveSettings().then(() => this.rebuild());
     });
   }
 
@@ -769,12 +1036,13 @@ class LineActionsSettingTab extends PluginSettingTab {
   private row(
     container: HTMLElement,
     config: { title: string; desc?: string; fill: (control: HTMLElement) => void },
-  ): void {
+  ): HTMLElement {
     const row = container.createDiv({ cls: "la-settings-row" });
     const main = row.createDiv({ cls: "la-settings-row-main" });
     main.createDiv({ cls: "la-settings-row-title", text: config.title });
     if (config.desc) main.createDiv({ cls: "la-settings-row-desc", text: config.desc });
     config.fill(row.createDiv({ cls: "la-settings-row-control" }));
+    return row;
   }
 }
 
@@ -1160,6 +1428,16 @@ class CommandModal extends Modal {
         });
     };
     rerenderValue();
+
+    // 是否显示在选区工具条一级（所有命令类型都可标记）
+    new Setting(body)
+      .setName(t("fieldShowInSelectionToolbar"))
+      .setDesc(t("descShowInSelectionToolbar"))
+      .addToggle((toggle) =>
+        toggle.setValue(this.draft.showInSelectionToolbar === true).onChange((value) => {
+          this.draft.showInSelectionToolbar = value;
+        }),
+      );
 
     const foot = body.createDiv({ cls: "la-modal-foot" });
     const cancel = foot.createEl("button", { text: t("btnCancel"), attr: { type: "button" } });

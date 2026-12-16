@@ -1,3 +1,17 @@
+## Line Actions 0.6.0
+
+A feature release focused on making the toolbars your own: reorder commands and dividers by dragging, decide which commands appear in the selection toolbar, and open the line toolbar with a double-click.
+
+- **Drag-and-drop ordering.** Reorder categories and commands in the Commands tab by dragging their grip (arrow keys work too). "Restore default order" re-sorts to the built-in order without deleting custom items.
+- **Configurable dividers.** Dividers are now movable layout elements anchored to commands. Add / move / delete them in the Commands tab; Format, Adjust, Insert, and Multiline blocks come with default dividers, and both toolbars render them.
+- **Configurable selection toolbar.** Flag any command with "Show in selection toolbar" and it appears on the first row of the selection panel. A new limit setting (default 8) caps the row, with a ▸ button to expand the rest. The left button is now simply "More". Newly added commands are grouped after the original formatting commands, separated by a divider. A small eye button at the end of each command row toggles the flag without leaving the settings page (the editor toggle still works too).
+- **Double-click to open the line toolbar.** Double-clicking text behaves as before (selection toolbar); double-clicking an empty spot now opens that line's toolbar. Controlled by a new setting, on by default. Works in code blocks, tables, and embeds too.
+- **New defaults and a cleaner badge.** Toolbar now defaults to above the line, double-row layout, and hover icons; several default commands changed. The line-start badge is shorter (about one-third less height) and no longer wanders into the file explorer under the Minimal theme.
+
+Existing settings are migrated automatically (schema v14 → v19).
+
+Includes all features from 0.5.2 below.
+
 ## Line Actions 0.5.2
 
 A compliance-only release that clears the Error blocking the community review of 0.5.1. No user-facing behavior changes.
