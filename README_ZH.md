@@ -6,21 +6,14 @@ Line Actions 是一个 Obsidian 插件，提供两种快捷格式化入口：行
 
 ## 演示
 
+![Line Actions 演示](./screenshot/line-actions-1.gif)
+
+↑ 上面动图展示了正文内选区工具栏，以及分类和命令菜单。
+
 ![Line Actions 演示](./screenshot/line-actions.gif)
 
-动图展示了行首提示符、分类工具条和命令菜单的使用过程。
+↑ 上面动图展示了行首提示符、分类工具条和命令菜单的使用过程。
 
-## 截图
-
-分类工具条：
-
-![Line Actions 分类工具条](./screenshot/line-actions_1.jpg)
-
-格式命令：
-
-![Line Actions 格式命令](./screenshot/line-actions_2.jpg)
-
-截图中的红色箭头指向行首提示符。
 
 ## 功能特性
 
