@@ -76,6 +76,23 @@ function calloutLines(lines: string[]): string {
     .join("\n");
 }
 
+/**
+ * 多行选区 → 指定类型的 callout（始终套用所选类型，不做 toggle 取消）。
+ * 与 calloutLines 的区别：首行空行也会生成 `[!type]` 标题，避免转换后不成为 callout。
+ */
+export function calloutLinesWithType(lines: string[], type: string): string {
+  return lines
+    .map((line, index) => {
+      const { indent, body } = splitIndent(line);
+      if (body.length === 0) return index === 0 ? `> [!${type}]` : ">";
+      // 先剥离已有块标记（含其他类型的 callout），再统一套当前所选类型
+      const clean = body.replace(LEADING_MARK_RE, "");
+      // 引用标记固定在行首、缩进放到 > 之后，避免 Tab 缩进让 callout 断裂
+      return index === 0 ? `> [!${type}] ${indent}${clean}` : `> ${indent}${clean}`;
+    })
+    .join("\n");
+}
+
 /** 代码块：整块用 ``` 包裹；已是围栏块则解开 */
 function codeLines(lines: string[]): string {
   const text = lines.join("\n");

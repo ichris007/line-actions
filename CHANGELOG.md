@@ -1,7 +1,22 @@
 # Changelog
 
+## 0.5.0
+
+- Added a type picker for **Insert callout**: the command now opens a list of all 13 Obsidian callout types (Note, Summary, Info, Todo, Tip, Success, Question, Warning, Failure, Danger, Error, Example, Quote) and inserts the chosen type directly, with a trailing empty quote line.
+- Added the same type picker to the multiline **Callout** block command. Choosing a type converts the whole selection to that callout and can switch the type of an existing callout. Use **Clear block format** to remove a callout — the old "apply again to remove" toggle no longer applies.
+- Added a link input dialog for **Insert Markdown link** (also used by the selection-format **Link** command): selected text is prefilled as the link text; with no selection you can enter both text and URL; a URL on the clipboard is prefilled automatically. `https://`, `http://`, `mailto:`, `tel:`, `ftp://`, and `obsidian://` are accepted, incomplete addresses prompt you to add a protocol, Enter confirms, Escape cancels, and the cursor is left at the inserted link.
+- Added a decorative six-dot grip next to the line-start marker. It is visual only and has no action yet.
+- Added a `--line-actions-badge-alpha` theme variable to control the line-start badge background opacity (default `92%`; `100%` is fully opaque).
+- Rebuilt the line-start marker as a fixed floating badge positioned from DOM rectangles instead of a CodeMirror gutter marker. The gutter now only keeps an invisible spacer for layout. This prevents the marker from appearing inside table cells when the cursor is in a table, and stops it from intercepting cell clicks.
+- Restyled the badge as a compact semi-transparent card with a border and subtle shadow; removed the button's separate box, improved marker contrast, and refined the grip dots.
+- Tuned the line-start gutter and line-number spacing (including clearing theme-added outer margin / padding / gap) so the editor no longer shifts when hovering headings.
+- Cleaned up community-review suggestions: removed an unused variable, unnecessary type assertions, and Promise-returning setting callbacks. No behavior change.
+- Updated both READMEs to document Shift + arrow-key selection, the two callout type pickers, the link dialog, and the decorative grip.
+- Set the plugin version to 0.5.0; `versions.json` now consistently records Obsidian 1.8.0 for both 0.4.0 and 0.5.0.
+
 ## 0.4.0
 
+- Fixed the editor's left boundary shifting when hovering heading lines: the line-start gutter now reserves space for the widest marker, so long lines no longer reflow at the wrap point.
 - Fixed dragging a selection upward and releasing outside the editor not opening the panel: the plugin now keeps a snapshot of the selection during the drag as a fallback for when focus loss clears the live selection.
 - Fixed releasing a text selection outside the editor not opening the selection panel: the selection is now read synchronously at mouse-up with a native-selection fallback.
 - Fixed the selection panel occasionally not appearing for large multi-paragraph selections: it now falls back to a viewport anchor when both selection endpoints are scrolled out of view, handles mouse release outside the editor, and ignores brief inertial scrolling right after opening.

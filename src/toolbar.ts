@@ -358,7 +358,7 @@ export function openToolbar(
 
   /** 双行模式：填充当前分类的命令到第二行（含插入分类的竖分隔线） */
   const fillTwoRowCommands = (group: (typeof groups)[number]): void => {
-    const row = toolbar.querySelector("#line-actions-toolbar-commands-row") as HTMLElement | null;
+    const row = toolbar.querySelector<HTMLElement>("#line-actions-toolbar-commands-row");
     if (!row) return;
     row.empty();
     group.actions.forEach((action, index) => {

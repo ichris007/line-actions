@@ -553,18 +553,18 @@ function applyV12InsertOrder(categories: CommandCategory[]): CommandCategory[] {
 export function migrateSettings(data: unknown): LineActionsSettings {
   const obj = (data ?? {}) as Partial<LineActionsSettings> & LegacySettings;
   const rawDelay = obj.hoverExpandDelay ?? DEFAULT_HOVER_EXPAND_DELAY;
-  const base = {
+  const base: Omit<LineActionsSettings, "categories" | "schemaVersion"> = {
     toolbarPosition: obj.toolbarPosition ?? "below",
     triggerMode: obj.triggerMode ?? "click",
     submenuMode: obj.submenuMode ?? "click",
-    toolbarLayout: (obj.toolbarLayout === "double" ? "double" : "single") as ToolbarLayout,
-    commandDisplayMode: (obj.commandDisplayMode === "text" ? "text" : "icon") as CommandDisplayMode,
+    toolbarLayout: obj.toolbarLayout === "double" ? "double" : "single",
+    commandDisplayMode: obj.commandDisplayMode === "text" ? "text" : "icon",
     hoverExpandDelay: Math.min(
       HOVER_EXPAND_DELAY_MAX,
       Math.max(HOVER_EXPAND_DELAY_MIN, rawDelay),
     ),
     selectionEnabled: obj.selectionEnabled ?? true,
-    selectionTrigger: (obj.selectionTrigger === "button" ? "button" : "auto") as SelectionTrigger,
+    selectionTrigger: obj.selectionTrigger === "button" ? "button" : "auto",
     locale: normalizeLocale(obj.locale),
   };
 

@@ -258,7 +258,7 @@ class LineActionsSettingTab extends PluginSettingTab {
     this.row(langRows, {
       title: t("setLocale"),
       desc: t("descLocale"),
-      fill: (control) =>
+      fill: (control) => {
         new Setting(control).addDropdown((dropdown) =>
           dropdown
             .addOption("auto", t("localeAuto"))
@@ -269,7 +269,8 @@ class LineActionsSettingTab extends PluginSettingTab {
               this.plugin.applyLocale(value as Locale);
               this.rebuild();
             }),
-        ),
+        );
+      },
     });
 
     // 行首工具栏
@@ -281,7 +282,7 @@ class LineActionsSettingTab extends PluginSettingTab {
     this.row(rows, {
       title: t("setToolbarPos"),
       desc: t("descToolbarPos"),
-      fill: (control) =>
+      fill: (control) => {
         new Setting(control).addDropdown((dropdown) =>
           dropdown
             .addOption("below", t("optBelow"))
@@ -291,13 +292,14 @@ class LineActionsSettingTab extends PluginSettingTab {
               this.plugin.settings.toolbarPosition = value as ToolbarPosition;
               await this.plugin.saveSettings();
             }),
-        ),
+        );
+      },
     });
     // 行首工具栏布局
     this.row(rows, {
       title: t("setToolbarLayout"),
       desc: t("descToolbarLayout"),
-      fill: (control) =>
+      fill: (control) => {
         new Setting(control).addDropdown((dropdown) =>
           dropdown
             .addOption("single", t("optLayoutSingle"))
@@ -308,13 +310,14 @@ class LineActionsSettingTab extends PluginSettingTab {
               closeToolbar();
               await this.plugin.saveSettings();
             }),
-        ),
+        );
+      },
     });
     // 一级菜单显示方式
     this.row(rows, {
       title: t("setTriggerMode"),
       desc: t("descTriggerMode"),
-      fill: (control) =>
+      fill: (control) => {
         new Setting(control).addDropdown((dropdown) =>
           dropdown
             .addOption("click", t("optClickIcon"))
@@ -324,13 +327,14 @@ class LineActionsSettingTab extends PluginSettingTab {
               this.plugin.settings.triggerMode = value as TriggerMode;
               await this.plugin.saveSettings();
             }),
-        ),
+        );
+      },
     });
     // 二级菜单显示方式
     this.row(rows, {
       title: t("setSubmenuMode"),
       desc: t("descSubmenuMode"),
-      fill: (control) =>
+      fill: (control) => {
         new Setting(control).addDropdown((dropdown) =>
           dropdown
             .addOption("click", t("optClickCategory"))
@@ -340,13 +344,14 @@ class LineActionsSettingTab extends PluginSettingTab {
               this.plugin.settings.submenuMode = value as SubmenuMode;
               await this.plugin.saveSettings();
             }),
-        ),
+        );
+      },
     });
     // 命令显示方式
     this.row(rows, {
       title: t("setCommandDisplay"),
       desc: t("descCommandDisplay"),
-      fill: (control) =>
+      fill: (control) => {
         new Setting(control).addDropdown((dropdown) =>
           dropdown
             .addOption("icon", t("optDisplayIcon"))
@@ -358,13 +363,14 @@ class LineActionsSettingTab extends PluginSettingTab {
               closeSelectionPanel();
               await this.plugin.saveSettings();
             }),
-        ),
+        );
+      },
     });
     // 悬停展开延时
     this.row(rows, {
       title: t("setHoverDelay"),
       desc: t("descHoverDelay"),
-      fill: (control) =>
+      fill: (control) => {
         new Setting(control).addSlider((slider) =>
           slider
             .setLimits(HOVER_EXPAND_DELAY_MIN, HOVER_EXPAND_DELAY_MAX, 50)
@@ -376,7 +382,8 @@ class LineActionsSettingTab extends PluginSettingTab {
               this.plugin.settings.hoverExpandDelay = value;
               await this.plugin.saveSettings();
             }),
-        ),
+        );
+      },
     });
 
     // 选区工具栏卡片
@@ -386,19 +393,20 @@ class LineActionsSettingTab extends PluginSettingTab {
     this.row(selRows, {
       title: t("setSelectionEnabled"),
       desc: t("descSelectionEnabled"),
-      fill: (control) =>
+      fill: (control) => {
         new Setting(control).addToggle((toggle) =>
           toggle.setValue(this.plugin.settings.selectionEnabled).onChange(async (value) => {
             this.plugin.settings.selectionEnabled = value;
             if (!value) closeSelectionPanel();
             await this.plugin.saveSettings();
           }),
-        ),
+        );
+      },
     });
     this.row(selRows, {
       title: t("setSelectionTrigger"),
       desc: t("descSelectionTrigger"),
-      fill: (control) =>
+      fill: (control) => {
         new Setting(control).addDropdown((dropdown) =>
           dropdown
             .addOption("auto", t("optSelectionAuto"))
@@ -409,7 +417,8 @@ class LineActionsSettingTab extends PluginSettingTab {
               closeSelectionPanel();
               await this.plugin.saveSettings();
             }),
-        ),
+        );
+      },
     });
   }
 
@@ -726,7 +735,7 @@ class IconPickerModal extends Modal {
     super(app);
     let ids: string[] = [];
     try {
-      ids = getIconIds() as string[];
+      ids = getIconIds();
     } catch {
       ids = [];
     }

@@ -1,3 +1,15 @@
+## Line Actions 0.5.0
+
+Adds two new interactions and fixes the line-start marker in tables.
+
+- **Callout type picker.** Insert callout, or convert a multiline selection to a callout, now opens a list of all 13 Obsidian callout types. Choose one to insert or convert immediately. To remove a callout, use "Clear block format".
+- **Link input dialog.** Insert Markdown link opens a small form: selected text is prefilled, a URL on the clipboard is detected and prefilled, common protocols are validated, Enter inserts and Escape cancels. The cursor stays at the inserted link.
+- **Line-start marker rebuilt.** The marker is now a fixed floating badge positioned from DOM rectangles rather than a CodeMirror gutter marker. It no longer moves into table cells or blocks cell clicks when the cursor is inside a table.
+- **Badge restyled.** Compact semi-transparent card, better contrast against line numbers, and a decorative six-dot grip next to the marker (no action yet). Theme authors can override `--line-actions-badge-alpha`.
+- **Stable gutter.** Spacing and width tuned so hovering a heading no longer shifts the editor's left edge.
+
+Includes all features from 0.4.0 below.
+
 ## Line Actions 0.4.0
 
 Improves the selection toolbar based on user feedback.

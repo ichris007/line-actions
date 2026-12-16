@@ -4,6 +4,7 @@ import type { App } from "obsidian";
 import { t } from "./i18n";
 import type { BlockActionId, BuiltinActionId, CustomCommand } from "./settings";
 import { transformBlockLines } from "./blockText";
+import { openCalloutPicker, openLinkPrompt } from "./quickInputs";
 
 type Runner = (view: EditorView, from: number) => void;
 
@@ -413,6 +414,11 @@ export function executeWrapCommand(
 ): { from: number; to: number } | null {
   const clampedTo = Math.min(to, view.state.doc.length);
   if (from < 0 || clampedTo <= from) return null;
+  // 选区格式里的「链接」改为弹窗输入 URL，不再把字面量 url 塞进文档
+  if (command.id === "wrap-link") {
+    openLinkPrompt(view, from, clampedTo);
+    return null;
+  }
   const selected = view.state.doc.sliceString(from, clampedTo);
   const template = command.value;
 
@@ -486,6 +492,11 @@ export function executeBlockCommand(
 ): void {
   const range = fullLineRange(view, from, to);
   if (!range) return;
+  // 多行「标注块」改为先展开类型列表，再按选区整块转换成所选类型
+  if (command.id === "blk-callout") {
+    openCalloutPicker(view, from, to);
+    return;
+  }
   const insert = transformBlockLines(command.value as BlockActionId, range.lines);
   const clampedTo = Math.min(to, view.state.doc.length);
   if (insert === range.lines.join("\n")) {
@@ -556,6 +567,16 @@ export function executeCommand(
     case "obsidian": {
       if (!command.value) {
         new Notice(t("noticeEmptyCommandId"));
+        return;
+      }
+      // 插入标注块 / 外部链接：改成插件自己的浮层，不再直接执行 Obsidian 内置命令
+      if (command.value === "editor:insert-callout") {
+        openCalloutPicker(view, from);
+        return;
+      }
+      if (command.value === "editor:insert-link") {
+        const sel = view.state.selection.main;
+        openLinkPrompt(view, sel.from, sel.to);
         return;
       }
       // 撤销/重做：直接走公开 Editor API，绕开 executeCommandById 的活动编辑器检查

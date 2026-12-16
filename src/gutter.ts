@@ -1,164 +1,318 @@
-import { StateEffect, StateField } from "@codemirror/state";
-import { EditorView, GutterMarker, gutter, ViewPlugin } from "@codemirror/view";
+import { EditorView, GutterMarker, gutter, ViewPlugin, type ViewUpdate } from "@codemirror/view";
 import type LineActionsPlugin from "./main";
 import { t, resolveCommandTitle } from "./i18n";
 import { isHoverToolbarOpenFor, openToolbar } from "./toolbar";
 import { closeSelectionPanel } from "./selection";
 
-const setHoverLine = StateEffect.define<number | null>();
-
-const hoverField = StateField.define<number | null>({
-  create() {
-    return null;
-  },
-  update(value, transaction) {
-    for (const effect of transaction.effects) {
-      if (effect.is(setHoverLine)) value = effect.value;
-    }
-    if (transaction.docChanged) value = null;
-    return value;
-  },
-});
-
-class LabelMarker extends GutterMarker {
-  constructor(
-    readonly label: string,
-    readonly titleFor: () => string,
-    readonly accent = false,
-  ) {
-    super();
-  }
-
+/**
+ * 隐藏占位标记：只用来撑住 gutter 宽度，维持行号与正文的既有布局。
+ * 可见的行首标记已改为 fixed 浮层（见下方 badge），不再由 CM6 按源码行渲染——
+ * 表格等渲染块占多个源码行，gutter marker 无法定位到渲染块的视觉左上角，
+ * 会"钻进"单元格。浮层按 DOM rect 定位，可以从根上避免该问题。
+ */
+class SpacerMarker extends GutterMarker {
   toDOM(): Node {
     const element = activeDocument.createElement("span");
-    element.className = this.accent
-      ? "line-actions-button line-actions-button-accent"
-      : "line-actions-button";
-    element.textContent = this.label;
-    const hint = t("markerHint", this.titleFor());
-    element.setAttribute("aria-label", hint);
-    element.title = hint;
+    element.className = "line-actions-gutter-spacer";
+    element.setAttribute("aria-hidden", "true");
     return element;
   }
 }
 
+const GUTTER_SPACER = new SpacerMarker();
+
 /** 内置动作 id 的默认中文标题（与 settings 默认表一致），用于按当前语言解析 */
 const headingTitle = (id: string, zh: string): string => resolveCommandTitle(id, zh);
 
-const MARKERS = {
-  text: new LabelMarker("T", () => t("markerText")),
-  h1: new LabelMarker("H1", () => headingTitle("h1", "一级标题"), true),
-  h2: new LabelMarker("H2", () => headingTitle("h2", "二级标题"), true),
-  h3: new LabelMarker("H3", () => headingTitle("h3", "三级标题"), true),
-  h4: new LabelMarker("H4", () => headingTitle("h4", "四级标题"), true),
-  h5: new LabelMarker("H5", () => headingTitle("h5", "五级标题"), true),
-  h6: new LabelMarker("H6", () => headingTitle("h6", "六级标题"), true),
-  quote: new LabelMarker(">", () => headingTitle("quote", "引用")),
-  bullet: new LabelMarker("·-", () => headingTitle("bullet", "无序列表")),
-  number: new LabelMarker("1.", () => headingTitle("number", "有序列表")),
-  todo: new LabelMarker("[ ]", () => headingTitle("todo", "任务列表")),
-  code: new LabelMarker("</>", () => t("markerCode"), true),
-  hr: new LabelMarker("—", () => t("markerHr")),
-  table: new LabelMarker("▦", () => t("markerTable")),
-  callout: new LabelMarker("!", () => t("markerCallout")),
+interface MarkerSpec {
+  label: string;
+  titleFor: () => string;
+  accent?: boolean;
+  compact?: boolean;
+}
+
+const MARKERS: Record<string, MarkerSpec> = {
+  text: { label: "T", titleFor: () => t("markerText") },
+  h1: { label: "H1", titleFor: () => headingTitle("h1", "一级标题"), accent: true },
+  h2: { label: "H2", titleFor: () => headingTitle("h2", "二级标题"), accent: true },
+  h3: { label: "H3", titleFor: () => headingTitle("h3", "三级标题"), accent: true },
+  h4: { label: "H4", titleFor: () => headingTitle("h4", "四级标题"), accent: true },
+  h5: { label: "H5", titleFor: () => headingTitle("h5", "五级标题"), accent: true },
+  h6: { label: "H6", titleFor: () => headingTitle("h6", "六级标题"), accent: true },
+  quote: { label: ">", titleFor: () => headingTitle("quote", "引用") },
+  bullet: { label: "·-", titleFor: () => headingTitle("bullet", "无序列表") },
+  number: { label: "1.", titleFor: () => headingTitle("number", "有序列表") },
+  todo: { label: "[ ]", titleFor: () => headingTitle("todo", "任务列表"), compact: true },
+  code: { label: "</>", titleFor: () => t("markerCode"), accent: true, compact: true },
+  hr: { label: "—", titleFor: () => t("markerHr") },
+  table: { label: "▦", titleFor: () => t("markerTable") },
+  callout: { label: "!", titleFor: () => t("markerCallout") },
 };
 
-function markerFor(text: string): GutterMarker {
-  if (/^\s*>\s*\[!/.test(text)) return MARKERS.callout;
-  if (/^\s*#{1}\s/.test(text)) return MARKERS.h1;
-  if (/^\s*#{2}\s/.test(text)) return MARKERS.h2;
-  if (/^\s*#{3}\s/.test(text)) return MARKERS.h3;
-  if (/^\s*#{4}\s/.test(text)) return MARKERS.h4;
-  if (/^\s*#{5}\s/.test(text)) return MARKERS.h5;
-  if (/^\s*#{6}\s/.test(text)) return MARKERS.h6;
-  if (/^\s*>\s?/.test(text)) return MARKERS.quote;
-  if (/^\s*[-*+]\s+\[[ xX]\]\s/.test(text)) return MARKERS.todo;
-  if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(text)) return MARKERS.hr;
-  if (/^\s*[-*+]\s/.test(text)) return MARKERS.bullet;
-  if (/^\s*\d+\.\s/.test(text)) return MARKERS.number;
-  if (/^\s*\|/.test(text)) return MARKERS.table;
-  if (/^\s*`/.test(text)) return MARKERS.code;
-  return MARKERS.text;
+function markerSpecFor(text: string): MarkerSpec {
+  if (/^\s*>\s*\[!/.test(text)) return MARKERS.callout!;
+  if (/^\s*#{1}\s/.test(text)) return MARKERS.h1!;
+  if (/^\s*#{2}\s/.test(text)) return MARKERS.h2!;
+  if (/^\s*#{3}\s/.test(text)) return MARKERS.h3!;
+  if (/^\s*#{4}\s/.test(text)) return MARKERS.h4!;
+  if (/^\s*#{5}\s/.test(text)) return MARKERS.h5!;
+  if (/^\s*#{6}\s/.test(text)) return MARKERS.h6!;
+  if (/^\s*>\s?/.test(text)) return MARKERS.quote!;
+  if (/^\s*[-*+]\s+\[[ xX]\]\s/.test(text)) return MARKERS.todo!;
+  if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(text)) return MARKERS.hr!;
+  if (/^\s*[-*+]\s/.test(text)) return MARKERS.bullet!;
+  if (/^\s*\d+\.\s/.test(text)) return MARKERS.number!;
+  if (/^\s*\|/.test(text)) return MARKERS.table!;
+  if (/^\s*`/.test(text)) return MARKERS.code!;
+  return MARKERS.text!;
+}
+
+/**
+ * 渲染块 widget：从命中元素向上找到 .cm-content 的直接子元素，且排除普通文本行。
+ * 表格、代码块、embed 等实时预览块都走这条路径；posAtCoords 在 widget 内部会返回 null，
+ * 因此必须逐层解析 DOM 才能拿到 widget 的可视矩形。
+ */
+function topWidgetAt(content: Element, node: EventTarget | null): HTMLElement | null {
+  if (!(node instanceof Element) || node === content || !content.contains(node)) return null;
+  if (node.closest(".cm-line")) return null;
+  let element: HTMLElement | null = node as HTMLElement;
+  while (element && element.parentElement !== content) element = element.parentElement;
+  return element && element.parentElement === content ? element : null;
+}
+
+/** 行首标记浮层（全局单例，与 toolbar 的浮层模式一致） */
+let badgeEl: HTMLElement | null = null;
+let badgeView: EditorView | null = null;
+let badgeFrom: number | null = null;
+
+/** 拖拽手柄为纯装饰占位：命中它时不触发工具栏的 hover/click 行为 */
+function isGripTarget(target: EventTarget | null): boolean {
+  const element = target as HTMLElement | null;
+  return (
+    !!element &&
+    typeof element.closest === "function" &&
+    element.closest(".line-actions-grip") !== null
+  );
+}
+
+/** 鼠标坐标是否落在手柄上（mouseenter 的 target 恒为 badge，需按坐标判断） */
+function pointerOnGrip(event: MouseEvent): boolean {
+  const grip = badgeEl?.querySelector(".line-actions-grip");
+  if (!grip) return false;
+  const rect = grip.getBoundingClientRect();
+  return (
+    event.clientX >= rect.left &&
+    event.clientX <= rect.right &&
+    event.clientY >= rect.top &&
+    event.clientY <= rect.bottom
+  );
+}
+
+function hideBadge(): void {
+  badgeEl?.classList.remove("is-visible");
+  badgeView = null;
+  badgeFrom = null;
+}
+
+function ensureBadge(plugin: LineActionsPlugin): HTMLElement {
+  if (badgeEl) return badgeEl;
+
+  const badge = activeDocument.createElement("div");
+  badge.className = "line-actions-badge";
+  badge.setAttribute("aria-hidden", "true");
+  const button = activeDocument.createElement("span");
+  button.className = "line-actions-button";
+  badge.appendChild(button);
+
+  // 拖拽手柄：纯视觉占位，紧挨行首标记右侧；暂不绑定任何动作
+  const grip = activeDocument.createElement("span");
+  grip.className = "line-actions-grip";
+  grip.setAttribute("aria-hidden", "true");
+  badge.appendChild(grip);
+
+  badge.addEventListener("pointerdown", (event) => event.preventDefault());
+  badge.addEventListener("click", (event) => {
+    if (isGripTarget(event.target)) return;
+    if (badgeFrom === null || badgeView === null) return;
+    event.preventDefault();
+    event.stopPropagation();
+    closeSelectionPanel();
+    openToolbar(plugin, badgeView, badgeFrom, event);
+  });
+  badge.addEventListener("mouseenter", (event) => {
+    if (
+      pointerOnGrip(event) ||
+      badgeFrom === null ||
+      badgeView === null ||
+      plugin.settings.triggerMode !== "hover" ||
+      isHoverToolbarOpenFor(badgeFrom)
+    ) {
+      return;
+    }
+    closeSelectionPanel();
+    openToolbar(plugin, badgeView, badgeFrom, event, true);
+  });
+
+  activeDocument.body.appendChild(badge);
+  badgeEl = badge;
+  return badge;
+}
+
+function showBadge(
+  plugin: LineActionsPlugin,
+  view: EditorView,
+  from: number,
+  top: number,
+  height: number,
+): void {
+  const badge = ensureBadge(plugin);
+  const button = badge.firstElementChild as HTMLElement | null;
+  if (button === null) return;
+
+  const text = view.state.doc.lineAt(from).text;
+  const spec = markerSpecFor(text);
+  button.textContent = spec.label;
+  button.className = [
+    "line-actions-button",
+    spec.accent ? "line-actions-button-accent" : "",
+    spec.compact ? "line-actions-button-compact" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  const hint = t("markerHint", spec.titleFor());
+  button.setAttribute("aria-label", hint);
+  button.title = hint;
+
+  badge.classList.add("is-visible");
+  badge.setAttribute("aria-hidden", "false");
+  const badgeWidth = badge.offsetWidth || 30;
+  const badgeHeight = badge.offsetHeight || 22;
+  const contentRect = view.contentDOM.getBoundingClientRect();
+  const left = Math.max(2, contentRect.left - badgeWidth - 2);
+  badge.style.left = `${left}px`;
+  badge.style.top = `${top + Math.max(0, (height - badgeHeight) / 2)}px`;
+
+  badgeView = view;
+  badgeFrom = from;
 }
 
 export function createLineActionsExtension(plugin: LineActionsPlugin) {
-  const hoverTracker = ViewPlugin.fromClass(
+  const badgeViewPlugin = ViewPlugin.fromClass(
     class {
-      last: number | null = null;
+      constructor(readonly view: EditorView) {
+        activeDocument.addEventListener("pointermove", this.onPointerMove);
+        this.view.scrollDOM.addEventListener("scroll", this.onScroll, { passive: true });
+      }
 
-      constructor(readonly view: EditorView) {}
+      destroy(): void {
+        activeDocument.removeEventListener("pointermove", this.onPointerMove);
+        this.view.scrollDOM.removeEventListener("scroll", this.onScroll);
+        if (badgeView === this.view) hideBadge();
+      }
 
-      mousemove(event: MouseEvent): void {
+      update(update: ViewUpdate): void {
+        if (update.docChanged && badgeView === this.view) hideBadge();
+      }
+
+      private onScroll = (): void => {
+        if (badgeView === this.view) hideBadge();
+      };
+
+      private onPointerMove = (event: PointerEvent): void => {
+        const view = this.view;
+        // 非活跃/未显示的编辑器不参与，避免多个编辑器实例的浮层互相抢占
+        if (view.dom.offsetParent === null) {
+          if (badgeView === view) hideBadge();
+          return;
+        }
+        if (view.dom.closest(".workspace-leaf.mod-active") === null) return;
+        const sourceView = view.dom.closest(".markdown-source-view");
+        if (sourceView && sourceView.querySelector(".cm-editor") !== view.dom) return;
+
         const target = event.target as HTMLElement | null;
-        if (target && target.closest(".cm-gutter")) return;
-        const position = this.view.posAtCoords({ x: event.clientX, y: event.clientY });
-        if (position === null) return;
-        const line = this.view.state.doc.lineAt(position);
-        if (this.last === line.from) return;
-        this.last = line.from;
-        this.view.dispatch({ effects: setHoverLine.of(line.from) });
-      }
 
-      mouseleave(): void {
-        this.last = null;
-        this.view.dispatch({ effects: setHoverLine.of(null) });
-      }
-    },
-    {
-      eventHandlers: {
-        mousemove(event: MouseEvent): void {
-          this.mousemove(event);
-        },
-        mouseleave(): void {
-          this.mouseleave();
-        },
-      },
+        // 鼠标已在标记上：保持显示；hover 模式下由这里补一次打开
+        // 手柄是纯装饰，命中它不打开工具栏
+        if (badgeEl && target && badgeEl.contains(target)) {
+          if (isGripTarget(target)) return;
+          if (
+            badgeFrom !== null &&
+            plugin.settings.triggerMode === "hover" &&
+            !isHoverToolbarOpenFor(badgeFrom)
+          ) {
+            closeSelectionPanel();
+            openToolbar(plugin, view, badgeFrom, event, true);
+          }
+          return;
+        }
+
+        // 正文与浮层之间的走廊：鼠标经过时不要闪掉标记（否则无法移上去点击）
+        if (badgeView === view && badgeEl && badgeEl.classList.contains("is-visible")) {
+          const rect = badgeEl.getBoundingClientRect();
+          const contentLeft = view.contentDOM.getBoundingClientRect().left;
+          if (
+            event.clientX >= rect.left - 8 &&
+            event.clientX <= contentLeft + 12 &&
+            event.clientY >= rect.top - 14 &&
+            event.clientY <= rect.bottom + 14
+          ) {
+            return;
+          }
+        }
+
+        const content = view.contentDOM;
+        if (target === null || target === content || !content.contains(target)) {
+          if (badgeView === view) hideBadge();
+          return;
+        }
+
+        let from: number;
+        let anchorTop: number;
+        let anchorHeight: number;
+
+        const widget = topWidgetAt(content, target);
+        if (widget) {
+          // 表格/代码块/embed：源码位置只用于确定"操作哪一块"，
+          // 可视位置一律取 widget 的 DOM 矩形，才能把标记画在块外侧而非单元格里
+          try {
+            const pos = view.posAtDOM(widget);
+            from = view.state.doc.lineAt(pos).from;
+          } catch {
+            if (badgeView === view) hideBadge();
+            return;
+          }
+          const rect = widget.getBoundingClientRect();
+          anchorTop = rect.top;
+          anchorHeight = Math.min(rect.height, 40);
+        } else {
+          const pos = view.posAtCoords({ x: event.clientX, y: event.clientY });
+          if (pos === null) {
+            if (badgeView === view) hideBadge();
+            return;
+          }
+          from = view.state.doc.lineAt(pos).from;
+          const coords = view.coordsAtPos(from);
+          if (coords === null) {
+            if (badgeView === view) hideBadge();
+            return;
+          }
+          anchorTop = coords.top;
+          anchorHeight = coords.bottom - coords.top || 20;
+        }
+
+        showBadge(plugin, view, from, anchorTop, anchorHeight);
+      };
     },
   );
 
+  // 只保留隐藏占位，维持此前调好的 gutter 宽度与行号布局；不再渲染可见 marker
   const actionGutter = gutter({
     class: "line-actions-gutter",
-    lineMarker(view, line) {
-      const hovered = view.state.field(hoverField);
-      if (hovered === null || hovered !== line.from) return null;
-      return markerFor(view.state.doc.lineAt(line.from).text);
+    lineMarker() {
+      return null;
     },
-    lineMarkerChange(update) {
-      return (
-        update.docChanged ||
-        update.state.field(hoverField) !== update.startState.field(hoverField)
-      );
-    },
-    initialSpacer: () => MARKERS.text,
-    domEventHandlers: {
-      mousemove(view, line, event) {
-        const hovered = view.state.field(hoverField);
-        if (hovered !== line.from) {
-          view.dispatch({ effects: setHoverLine.of(line.from) });
-        }
-        if (
-          plugin.settings.triggerMode === "hover" &&
-          !isHoverToolbarOpenFor(line.from)
-        ) {
-          closeSelectionPanel();
-          openToolbar(plugin, view, line.from, event as MouseEvent, true);
-        }
-        return false;
-      },
-      mousedown(_view, _line, event) {
-        event.preventDefault();
-        return false;
-      },
-      click(view, line, event) {
-        if (plugin.settings.triggerMode === "hover") return false;
-        const hovered = view.state.field(hoverField);
-        if (hovered === null || hovered !== line.from) return false;
-        closeSelectionPanel();
-        openToolbar(plugin, view, line.from, event as MouseEvent);
-        return true;
-      },
-    },
+    initialSpacer: () => GUTTER_SPACER,
   });
 
-  return [hoverField, hoverTracker, actionGutter];
+  return [actionGutter, badgeViewPlugin];
 }

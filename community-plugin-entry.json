@@ -2,6 +2,6 @@
   "id": "line-actions",
   "name": "Line Actions",
   "author": "Lifein",
-  "description": "Hover a line to reveal a compact gutter toolbar for formatting, editing, inserting, and running commands.",
+  "description": "Use a compact line-start badge to open a toolbar for formatting, editing, inserting, and running commands, or format selected text with a selection panel.",
   "repo": "ichris007/line-actions"
 }

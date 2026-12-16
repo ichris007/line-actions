@@ -2,8 +2,39 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  min-width: 36px;
-  padding: 0 3px;
+  min-width: 30px;
+  padding: 0 1px;
+  margin-left: 0;
+  margin-right: 0;
+}
+
+/* 窄化外层 gutter 容器：去掉主题附加的右侧留白/间距，保留 1px 分隔线 */
+body .cm-gutters-before:has(> .line-actions-gutter) {
+  padding-right: 0;
+  column-gap: 0;
+  margin-right: 0 !important;
+}
+
+body .cm-gutters-before:has(> .line-actions-gutter) > .line-actions-gutter {
+  margin-right: 0;
+}
+
+/* 行号栏左右边距：左侧贴近插件 gutter，右侧与正文留适度间距，均可按需微调 */
+body .cm-gutters-before:has(> .line-actions-gutter) > .cm-gutter.cm-lineNumbers {
+  padding-left: 0;
+  padding-right: 8px;
+}
+body .cm-gutters-before:has(> .line-actions-gutter) > .cm-gutter.cm-lineNumbers .cm-gutterElement {
+  padding-left: 2px;
+  padding-right: 2px;
+}
+
+/* 隐藏占位：按最宽的行首标记预留宽度，避免切换标记时编辑区宽度跳动 */
+.line-actions-gutter-spacer {
+  display: inline-block;
+  width: 28px;
+  height: 20px;
+  flex: 0 0 auto;
 }
 
 .line-actions-button {
@@ -16,11 +47,11 @@
   font-size: 13px;
   font-weight: 700;
   line-height: 1.2;
-  color: var(--text-muted);
-  background-color: var(--background-secondary);
-  border: 1px solid var(--background-modifier-border);
-  border-radius: 5px;
-  padding: 2px 5px;
+  color: var(--text-normal);
+  background-color: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: 2px 2px;
   cursor: pointer;
   user-select: none;
   white-space: nowrap;
@@ -30,12 +61,63 @@
   color: var(--text-accent);
 }
 
-.line-actions-gutter .cm-gutterElement:hover .line-actions-button {
-  color: var(--text-normal);
-  background-color: var(--background-modifier-hover);
+/* 三字符标记（[ ] / </>）压缩显示，让 gutter 保持原来的窄宽度 */
+.line-actions-button-compact {
+  padding: 2px 2px;
+  font-size: 11px;
+  letter-spacing: -0.2px;
 }
 
-.line-actions-gutter .cm-gutterElement:hover .line-actions-button-accent {
+/* 行首标记浮层：定位由 JS 按 DOM 矩形计算，始终贴在编辑区左侧，不进入表格单元格。
+   整块做成半透明小卡片（盖住行号 gutter），避免标记与行号数字混在一起看不清。 */
+
+/* 浮层背景不透明度：100% 为完全不透明，数值越小越通透。可在主题 CSS 片段中覆盖。 */
+:root {
+  --line-actions-badge-alpha: 92%;
+}
+
+.line-actions-badge {
+  position: fixed;
+  z-index: var(--layer-popover, 1000);
+  display: none;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 4px;
+  /* 先给不支持 color-mix 的客户端一个实底兜底 */
+  background-color: var(--background-primary);
+  background-color: color-mix(in srgb, var(--background-primary) var(--line-actions-badge-alpha, 92%), transparent);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  box-shadow: 0 1px 4px var(--background-modifier-box-shadow, rgba(0, 0, 0, 0.2));
+  line-height: 0;
+}
+
+.line-actions-badge.is-visible {
+  display: flex;
+}
+
+/* 拖拽手柄：纯装饰占位，与标记同为卡片内容；六点 grip（2 列 × 3 行），风格与标记统一 */
+.line-actions-grip {
+  display: inline-block;
+  width: 10px;
+  height: 20px;
+  flex: 0 0 auto;
+  background-image: radial-gradient(circle, currentColor 1.3px, transparent 1.4px);
+  background-size: 5px 5px;
+  background-repeat: repeat;
+  background-position: 0 2.5px;
+  color: var(--text-muted);
+  /* 点保留放大后的尺寸，但降低不透明度，视觉上更轻盈 */
+  opacity: 0.7;
+}
+
+.line-actions-badge:hover .line-actions-button {
+  color: var(--text-normal);
+  background-color: var(--background-modifier-hover);
+  border-radius: 4px;
+}
+
+.line-actions-badge:hover .line-actions-button-accent {
   color: var(--text-accent-hover, var(--text-accent));
 }
 
@@ -1093,4 +1175,164 @@
 .la-icon-pick-preview .line-actions-text-icon {
   font-family: var(--font-monospace);
   font-size: 13px;
+}
+
+/* 命令浮层：Callout 类型列表 / 外部链接输入 */
+.line-actions-popover {
+  position: fixed;
+  z-index: var(--layer-popover, 1000);
+  min-width: 200px;
+  max-width: min(360px, calc(100vw - 16px));
+  padding: 6px;
+  background-color: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  box-shadow: 0 4px 18px var(--background-modifier-box-shadow, rgba(0, 0, 0, 0.2));
+  font-family: var(--font-ui);
+  font-size: var(--font-ui-small);
+  color: var(--text-normal);
+}
+
+.line-actions-popover-title {
+  padding: 4px 6px 6px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.line-actions-popover-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px;
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.line-actions-popover-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.line-actions-popover-item:hover,
+.line-actions-popover-item:focus-visible {
+  background-color: var(--background-modifier-hover);
+  outline: none;
+}
+
+.line-actions-popover-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+}
+
+.line-actions-popover-icon {
+  display: inline-flex;
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+  color: var(--text-muted);
+}
+
+.line-actions-popover-icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+.line-actions-popover-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.line-actions-popover-form {
+  padding: 2px 4px 4px;
+}
+
+.line-actions-popover-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.line-actions-popover-field-label {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.line-actions-popover-input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  background: var(--background-primary-alt, var(--background-primary));
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  color: var(--text-normal);
+  font-family: var(--font-ui);
+  font-size: var(--font-ui-small);
+}
+
+.line-actions-popover-input:focus {
+  border-color: var(--interactive-accent);
+  outline: none;
+}
+
+.line-actions-popover-hint {
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+  line-height: 1.4;
+}
+
+.line-actions-popover-hint.is-hidden {
+  display: none;
+}
+
+.line-actions-popover-error {
+  display: none;
+  margin-top: 4px;
+  color: var(--text-error);
+  font-size: var(--font-ui-smaller);
+  line-height: 1.4;
+}
+
+.line-actions-popover-error.is-visible {
+  display: block;
+}
+
+.line-actions-popover-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.line-actions-popover-btn {
+  padding: 5px 12px;
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  color: var(--text-normal);
+  font-family: var(--font-ui);
+  font-size: var(--font-ui-small);
+  cursor: pointer;
+}
+
+.line-actions-popover-btn:hover {
+  background: var(--background-modifier-hover);
+}
+
+.line-actions-popover-btn.is-primary {
+  background: var(--interactive-accent);
+  border-color: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+.line-actions-popover-btn.is-primary:hover {
+  background: var(--interactive-accent-hover, var(--interactive-accent));
 }

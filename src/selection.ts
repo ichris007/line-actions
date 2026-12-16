@@ -24,7 +24,6 @@ interface SelectionSnapshot {
 let activePanel: HTMLElement | null = null;
 let activeCleanup: (() => void) | null = null;
 let activeSnapshot: SelectionSnapshot | null = null;
-let activeView: EditorView | null = null;
 /** 小按钮触发模式下的浮动按钮及其独立清理函数 */
 let activeTriggerButton: HTMLElement | null = null;
 let triggerCleanup: (() => void) | null = null;
@@ -65,7 +64,6 @@ export function closeSelectionPanel(): void {
     activePanel = null;
   }
   activeSnapshot = null;
-  activeView = null;
   activeSelectionCategoryId = null;
   // 小按钮与面板互斥：关闭面板时也收起小按钮
   if (triggerCleanup) {
@@ -479,7 +477,6 @@ export function openSelectionPanel(
     anchorTop: endCoords.top,
     anchorBottom: endCoords.bottom,
   };
-  activeView = view;
 
   const panel = activeDocument.createElement("div");
   panel.className = "line-actions-selection-panel";

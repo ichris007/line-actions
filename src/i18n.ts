@@ -230,6 +230,27 @@ const ZH = {
   markerHr: "分割线",
   markerTable: "表格",
   markerCallout: "标注块",
+  // 命令浮层：Callout 类型选择 / 外部链接输入
+  popoverCalloutTitle: "选择标注类型",
+  popoverLinkTitle: "插入外部链接",
+  popoverLinkText: "链接文本",
+  popoverLinkTextPh: "显示文字（留空则用网址）",
+  popoverLinkUrl: "链接地址",
+  popoverLinkUrlPh: "https://example.com",
+  popoverLinkHint: "支持 https://、http://、mailto:、tel: 等协议",
+  popoverInsert: "插入",
+  popoverCancel: "取消",
+  popoverLinkUrlRequired: "请输入链接地址",
+  popoverLinkMissingProtocol: "地址缺少协议，请输入完整地址，例如 https://example.com",
+  popoverLinkInvalidChars: "地址不能包含空格",
+  popoverLinkInvalid: "链接地址格式不正确",
+  popoverLinkTargetRequired: "请在协议后填写目标地址",
+  calloutTypeLabel: (id: string) =>
+    ({
+      note: "笔记", abstract: "摘要", info: "信息", todo: "待办", tip: "提示",
+      success: "成功", question: "问题", warning: "警告", failure: "失败",
+      danger: "危险", bug: "错误", example: "示例", quote: "引用",
+    } as Record<string, string>)[id] ?? id,
 } as const;
 
 /** 与 ZH 键完全一致；字符串值放宽为 string，带参条目保留函数签名 */
@@ -422,6 +443,26 @@ const EN: I18nDict = {
   markerHr: "Horizontal rule",
   markerTable: "Table",
   markerCallout: "Callout",
+  popoverCalloutTitle: "Choose a callout type",
+  popoverLinkTitle: "Insert external link",
+  popoverLinkText: "Link text",
+  popoverLinkTextPh: "Display text (leave blank to use the URL)",
+  popoverLinkUrl: "URL",
+  popoverLinkUrlPh: "https://example.com",
+  popoverLinkHint: "Supports https://, http://, mailto:, tel: and more",
+  popoverInsert: "Insert",
+  popoverCancel: "Cancel",
+  popoverLinkUrlRequired: "Please enter a URL",
+  popoverLinkMissingProtocol: "URL is missing a protocol, e.g. https://example.com",
+  popoverLinkInvalidChars: "URL cannot contain spaces",
+  popoverLinkInvalid: "The URL format is invalid",
+  popoverLinkTargetRequired: "Please enter a target after the protocol",
+  calloutTypeLabel: (id) =>
+    ({
+      note: "Note", abstract: "Abstract", info: "Info", todo: "Todo", tip: "Tip",
+      success: "Success", question: "Question", warning: "Warning", failure: "Failure",
+      danger: "Danger", bug: "Bug", example: "Example", quote: "Quote",
+    } as Record<string, string>)[id] ?? id,
 };
 
 export type I18nKey = keyof typeof ZH;
