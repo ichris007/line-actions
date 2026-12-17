@@ -3,7 +3,7 @@
 [English](./README.md) | [简体中文](./README_ZH.md)
 
 **Your actions, right where you write.**
-让每一个编辑动作，都在最合适的位置触手可及。
+让Obsidian的编辑操作，触手可及。
 
 Line Actions 是一个面向 Obsidian 的上下文操作体系。它通过两个互补的入口，让编辑操作更靠近当前内容：**行首工具栏**负责当前行，**选区工具栏**负责选中文字和多行内容。
 
