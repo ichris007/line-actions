@@ -1,3 +1,11 @@
+## Line Actions 0.6.1
+
+A small compatibility patch for the Minimal theme.
+
+- **Fixed the line-start badge (marker and drag grip) drifting away or disappearing in the Minimal theme**, especially with readable line length enabled. The badge now anchors near the gutter's right edge instead of following the centered text column, and the hover corridor covers the gutter so the badge does not vanish when the pointer crosses the line numbers on its way to the text.
+
+No new settings and no settings schema change. Includes all features from 0.6.0 below.
+
 ## Line Actions 0.6.0
 
 A feature release focused on making the toolbars your own: reorder commands and dividers by dragging, decide which commands appear in the selection toolbar, and open the line toolbar with a double-click.

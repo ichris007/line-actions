@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.1
+
+A compatibility patch for the Minimal theme:
+
+- **Fixed the line-start badge drifting away or disappearing in the Minimal theme.** With readable line length enabled, Minimal centers the text column in the viewport, which used to pull the badge (line marker and drag grip) away from the editor's left edge. The badge now clamps its horizontal anchor near the gutter's right edge, and the hover corridor covers the gutter area so the badge stays reachable as the pointer moves between the badge and the text.
+- No new settings and no settings schema change; existing configurations are unaffected.
+
 ## 0.6.0
 
 A feature release: reorganize commands and dividers with drag-and-drop, make the selection toolbar configurable, and add a double-click toolbar shortcut.

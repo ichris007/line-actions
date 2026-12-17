@@ -172,6 +172,19 @@ function ensureBadge(plugin: LineActionsPlugin): HTMLElement {
   return badge;
 }
 
+/**
+ * gutter 区域的右缘（正文区左缘）。易读行宽主题会把正文起点推到视口中央，
+ * 直接用 coordsAtPos().left 定位会让行首徽标飘离行首；这里以 gutter 右缘作为稳定锚点。
+ * gutter 隐藏或取不到几何时返回 null，调用方回退到原锚点，避免误伤其它主题。
+ */
+function gutterRightEdge(view: EditorView): number | null {
+  const gutters = view.dom.querySelector(".cm-gutters");
+  if (!(gutters instanceof HTMLElement)) return null;
+  const rect = gutters.getBoundingClientRect();
+  if (rect.width === 0 || rect.height === 0) return null;
+  return rect.right;
+}
+
 function showBadge(
   plugin: LineActionsPlugin,
   view: EditorView,
@@ -208,12 +221,19 @@ function showBadge(
   // 若按外框定位，badge 会落到编辑区之外（文件浏览器一侧），鼠标够不到就消失。
   // 同时把 left 夹在编辑器可视范围内，确保 badge 始终处于可交互的编辑区内。
   const editorRect = view.dom.getBoundingClientRect();
-  const left = Math.max(editorRect.left + 2, anchorLeft - badgeWidth - 2);
+  // 锚点夹到 gutter 右缘 + 少量余量以内：易读行宽下正文起点被推到视口中央，
+  // 不应带着徽标一起飘走；默认主题下正文起点本就贴近 gutter，clamp 不生效。
+  const gutterRight = gutterRightEdge(view);
+  const effectiveAnchor =
+    gutterRight === null ? anchorLeft : Math.min(anchorLeft, gutterRight + 12);
+  const left = Math.max(editorRect.left + 2, effectiveAnchor - badgeWidth - 2);
   badge.style.left = `${left}px`;
   badge.style.top = `${top + Math.max(0, (height - badgeHeight) / 2)}px`;
 
   badgeView = view;
   badgeFrom = from;
+  // 走廊判定仍用真实正文起点：夹取后的锚点只用于绘制位置，
+  // 走廊要覆盖到正文，鼠标从徽标移向文字时才不会中途闪掉。
   badgeAnchorLeft = anchorLeft;
 }
 
@@ -268,13 +288,16 @@ export function createLineActionsExtension(plugin: LineActionsPlugin) {
         }
 
         // 正文与浮层之间的走廊：鼠标经过时不要闪掉标记（否则无法移上去点击）。
-        // 右边界用"正文实际起始 x"而非 contentDOM 外框左边，避免大左内边距主题下走廊过宽/错位。
+        // 走廊覆盖"徽标 → gutter 带 → 正文起点"整段：右边界取正文起点与 gutter 右缘的较大者，
+        // 避免大左内边距主题下鼠标还在行号栏就命中 !content.contains 而隐藏，够不到徽标。
         if (badgeView === view && badgeEl && badgeEl.classList.contains("is-visible")) {
           const rect = badgeEl.getBoundingClientRect();
           const textLeft = badgeAnchorLeft ?? view.contentDOM.getBoundingClientRect().left;
+          const gutterRight = gutterRightEdge(view);
+          const corridorRight = Math.max(textLeft, gutterRight ?? 0) + 12;
           if (
             event.clientX >= rect.left - 8 &&
-            event.clientX <= textLeft + 12 &&
+            event.clientX <= corridorRight &&
             event.clientY >= rect.top - 14 &&
             event.clientY <= rect.bottom + 14
           ) {
