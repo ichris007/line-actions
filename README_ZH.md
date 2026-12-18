@@ -10,7 +10,7 @@ Line Actions 是一个面向 Obsidian 的上下文操作体系。它通过两个
 它不只是一个固定的快捷按钮集合。你可以自由组织分类、自定义命令、调整显示方式，并决定哪些操作出现在不同的工具栏中。
 ![Line Actions 演示](./screenshot/line-actions-demo.gif)
 
-[从 Obsidian 社区插件市场安装](https://community.obsidian.md/plugins/line-actions) · [GitHub 项目](https://github.com/ichris007/line-actions) · [反馈问题](https://github.com/ichris007/line-actions/issues)
+[在线演示](https://lifein.vip/line-actions/demo/) · [从 Obsidian 社区插件市场安装](https://community.obsidian.md/plugins/line-actions) · [GitHub 项目](https://github.com/ichris007/line-actions) · [反馈问题](https://github.com/ichris007/line-actions/issues)
 
 ## 1 为什么选择 Line Actions？
 

@@ -8,7 +8,7 @@ Line Actions is a contextual action system for Obsidian. It brings editing comma
 
 ![Line Actions demo](./screenshot/line-actions-demo.gif)
 
-[Install from Obsidian Community Plugins](https://community.obsidian.md/plugins/line-actions) · [GitHub repository](https://github.com/ichris007/line-actions) · [Report an issue](https://github.com/ichris007/line-actions/issues)
+[Live demo](https://lifein.vip/line-actions/demo/) · [Install from Obsidian Community Plugins](https://community.obsidian.md/plugins/line-actions) · [GitHub repository](https://github.com/ichris007/line-actions) · [Report an issue](https://github.com/ichris007/line-actions/issues)
 
 ## 1 Why Line Actions?
 
