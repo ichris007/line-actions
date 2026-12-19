@@ -1,3 +1,11 @@
+## Line Actions 0.8.1
+
+A small bug-fix release on top of 0.8.0.
+
+- **Slash menu no longer stays open after choosing a heading command.** Selecting a Heading 1–6 command from the Slash menu used to leave the command menu on screen and block further typing. The menu now closes before the command runs, so you can type your heading text right away.
+
+Includes all features from 0.8.0 and earlier. No new settings, no settings schema change, and no breaking changes.
+
 ## Line Actions 0.8.0
 
 A follow-up release: an empty-line hint that teaches the Slash menu, link editing from the context menu, and wider link inputs.

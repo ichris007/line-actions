@@ -139,6 +139,13 @@ export class LineActionsSlashSuggest extends EditorSuggest<SlashItem> {
     if (!ctx) return;
     const editor = ctx.editor;
 
+    // 主动关闭浮层：原生 EditorSuggest 依赖"选中返回后再 close"，但下方删除 token
+    // 与执行命令都会产生 CM 事务，与该自动关闭存在时序竞争——标题等 builtin 命令
+    // 的整行替换+选区映射事务更重，浮层会遗留在屏幕上遮挡后续输入。
+    // close() 会清空 this.context，故上面的 ctx/editor 引用须先抓取；commit 关闭后
+    // Obsidian 随后的自动 close 是幂等的，不会重复出问题。
+    this.close();
+
     // 删除触发文本 `/关键词`，并把光标放回斜杠起点。
     editor.replaceRange("", ctx.start, ctx.end);
     editor.setCursor(ctx.start);

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.1
+
+A small bug-fix release on top of 0.8.0.
+
+- **Slash menu no longer stays open after choosing a heading command.** Selecting a Heading 1–6 command from the Slash menu used to leave the command menu on screen and block further typing. The menu now closes itself before the command runs, so you can type your heading text right away. The fix is general (it applies to every Slash command), but headings were the most visible case.
+
+No new settings and no settings schema change. No breaking changes.
+
 ## 0.8.0
 
 A follow-up release: a discoverability hint for the Slash menu, link editing from the context menu, and wider link inputs.
