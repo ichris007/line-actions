@@ -7,6 +7,7 @@ import { t } from "./i18n";
  * 命令触发的轻量输入浮层：
  * - 插入标注块 → 展开 Obsidian 内置 callout 类型列表，点选后直接插入
  * - 插入外部链接 → 输入/预填链接文本与 URL，校验后插入 Markdown 链接
+ * - 编辑链接（编辑器右键菜单）→ 复用同一表单，预填原链接并整条替换
  *
  * 浮层是 fixed 定位的独立 DOM，不进 CodeMirror gutter；所有写操作都按
  * 打开时快照下来的 from/to 执行，输入过程中编辑器失焦也不会选错位置。
@@ -81,7 +82,13 @@ function showPopup(
   pos: number,
   build: (popup: HTMLElement) => void,
   onKey?: (event: KeyboardEvent) => boolean,
+  onCancel?: () => void,
 ): HTMLElement {
+  // 编辑模式取消时恢复原选区，而不是只把光标放回起点
+  const cancel = (): void => {
+    if (onCancel) onCancel();
+    else restoreCursor(view, pos);
+  };
   closePopup();
   const popup = createEl("div");
   popup.className = "line-actions-popover";
@@ -91,11 +98,15 @@ function showPopup(
   activePopup = popup;
   placePopup(popup, view, pos);
 
+  // 刚打开的极短时间内忽略外部点击：右键菜单关闭、焦点回收会产生残余
+  // pointerdown，否则浮层会在打开的同一瞬间被自己关掉（从右键菜单打开时尤为明显）
+  const openedAt = Date.now();
   // capture 阶段监听：点击浮层之外（包括编辑器）即取消；浮层内部点击放行
   outsideHandler = (event) => {
+    if (Date.now() - openedAt < 120) return;
     if (activePopup?.contains(event.target as Node)) return;
     closePopup();
-    restoreCursor(view, pos);
+    cancel();
   };
   document.addEventListener("pointerdown", outsideHandler, true);
 
@@ -106,7 +117,7 @@ function showPopup(
       event.preventDefault();
       event.stopPropagation();
       closePopup();
-      restoreCursor(view, pos);
+      cancel();
       return;
     }
     // 浮层自定义按键：返回 true 表示已处理，吞掉事件避免编辑器/全局快捷键响应
@@ -278,115 +289,187 @@ function checkUrl(value: string): UrlCheck {
   return { ok: false, message: t("popoverLinkInvalid") };
 }
 
+/** 解析后的 Markdown 链接，供右键菜单的编辑模式使用 */
+export interface ParsedLink {
+  embed: boolean;
+  text: string;
+  url: string;
+  title?: string;
+  size?: string;
+}
+
+interface LinkFormOptions {
+  title: string;
+  confirmLabel: string;
+  initialText: string;
+  initialUrl: string;
+  prefillFromClipboard: boolean;
+  /** 传入即为编辑模式：保留原链接的 !、title、size，提交时整条替换 */
+  link?: ParsedLink;
+  /** 取消/点击外部时恢复光标或原选区 */
+  restore: () => void;
+}
+
+/** 编辑模式放宽协议校验：原链接可能是 zotero:// 等协议，只需非空且无空格 */
+export function checkEditedUrl(value: string): UrlCheck {
+  if (!value) return { ok: false, message: t("popoverLinkUrlRequired") };
+  if (/\s/.test(value)) return { ok: false, message: t("popoverLinkInvalidChars") };
+  return { ok: true };
+}
+
+/** 表单值拼回 Markdown；编辑模式保留图片标记、尺寸与 title，转义统一在此处理 */
+export function buildLinkMarkdown(label: string, url: string, link?: ParsedLink): string {
+  const text = label.replace(/([[\]])/g, "\\$1");
+  const target = url.replace(/([()])/g, "\\$1");
+  if (!link) return `[${text}](${target})`;
+  const size = link.size ? `|${link.size}` : "";
+  const title = link.title ? ` "${link.title.replace(/"/g, '\\"')}"` : "";
+  return `${link.embed ? "!" : ""}[${text}${size}](${target}${title})`;
+}
+
+/** 链接输入浮层的共用实现：插入与编辑共用同一表单、校验与回写 */
+function openLinkForm(view: EditorView, start: number, end: number, opts: LinkFormOptions): void {
+  const validate = opts.link ? checkEditedUrl : checkUrl;
+  const popup = showPopup(
+    view,
+    start,
+    (el) => {
+      el.addClass("line-actions-link-popover");
+      el.createDiv({ cls: "line-actions-popover-title", text: opts.title });
+      const form = el.createDiv({ cls: "line-actions-popover-form" });
+
+      const textRow = form.createDiv({ cls: "line-actions-popover-row" });
+      textRow.createSpan({ cls: "line-actions-popover-field-label", text: t("popoverLinkText") });
+      const textInput = textRow.createEl("input", {
+        cls: "line-actions-popover-input",
+        attr: {
+          type: "text",
+          value: opts.initialText,
+          placeholder: t("popoverLinkTextPh"),
+        },
+      });
+
+      const urlRow = form.createDiv({ cls: "line-actions-popover-row" });
+      urlRow.createSpan({ cls: "line-actions-popover-field-label", text: t("popoverLinkUrl") });
+      const urlInput = urlRow.createEl("input", {
+        cls: "line-actions-popover-input",
+        attr: { type: "text", value: opts.initialUrl, placeholder: t("popoverLinkUrlPh") },
+      });
+
+      const hint = form.createDiv({ cls: "line-actions-popover-hint", text: t("popoverLinkHint") });
+      const error = form.createDiv({ cls: "line-actions-popover-error" });
+
+      const submit = (): void => {
+        const url = urlInput.value.trim();
+        const check = validate(url);
+        if (!check.ok) {
+          error.textContent = check.message;
+          error.classList.add("is-visible");
+          urlInput.focus();
+          return;
+        }
+        const label = textInput.value.trim() || url;
+        const markdown = buildLinkMarkdown(label, url, opts.link);
+        view.dispatch({
+          changes: { from: start, to: end, insert: markdown },
+          selection: { anchor: start + markdown.length },
+        });
+        closePopup();
+        view.focus();
+      };
+
+      const foot = form.createDiv({ cls: "line-actions-popover-foot" });
+      const cancelBtn = foot.createEl("button", {
+        cls: "line-actions-popover-btn",
+        text: t("popoverCancel"),
+        attr: { type: "button" },
+      });
+      cancelBtn.addEventListener("click", (event) => {
+        event.preventDefault();
+        closePopup();
+        opts.restore();
+      });
+      const confirm = foot.createEl("button", {
+        cls: "line-actions-popover-btn is-primary",
+        text: opts.confirmLabel,
+        attr: { type: "button" },
+      });
+      confirm.addEventListener("click", (event) => {
+        event.preventDefault();
+        submit();
+      });
+
+      // Enter 确认；ESC 由 showPopup 的全局监听统一处理（提前 stopPropagation 避免被 Obsidian 快捷键吃掉）
+      for (const input of [textInput, urlInput]) {
+        input.addEventListener("keydown", (event) => {
+          event.stopPropagation();
+          if (event.key === "Enter") {
+            event.preventDefault();
+            submit();
+          }
+        });
+      }
+      urlInput.addEventListener("input", () => {
+        error.textContent = "";
+        error.classList.remove("is-visible");
+        hint.classList.remove("is-hidden");
+      });
+
+      // 焦点延迟到同步调用方（工具条 view.focus()）之后；预填内容时光标留在末尾
+      window.setTimeout(() => {
+        if (activePopup !== popup) return;
+        urlInput.focus();
+        urlInput.setSelectionRange(urlInput.value.length, urlInput.value.length);
+      }, 0);
+
+      // 剪贴板里是 URL 时自动填入（仅插入模式）；权限被拒或内容不是链接则静默跳过
+      if (!opts.prefillFromClipboard) return;
+      void (async () => {
+        try {
+          const candidate = (await navigator.clipboard.readText()).trim();
+          if (activePopup !== popup || !candidate || urlInput.value.trim()) return;
+          if (!checkUrl(candidate).ok) return;
+          urlInput.value = candidate;
+          hint.classList.add("is-hidden");
+        } catch {
+          /* 无权限 / 非安全上下文：忽略 */
+        }
+      })();
+    },
+    undefined,
+    opts.restore,
+  );
+}
+
 /** 插入外部链接：有选区时预填选区文本，无选区时文本与 URL 都可以输入 */
 export function openLinkPrompt(view: EditorView, from: number, to: number): void {
   const start = Math.max(0, Math.min(from, view.state.doc.length));
   const end = Math.max(start, Math.min(to, view.state.doc.length));
-  const hasSelection = end > start;
-  const selected = hasSelection ? view.state.doc.sliceString(start, end) : "";
+  const selected = end > start ? view.state.doc.sliceString(start, end) : "";
+  openLinkForm(view, start, end, {
+    title: t("popoverLinkTitle"),
+    confirmLabel: t("popoverInsert"),
+    initialText: selected.split("\n")[0] ?? "",
+    initialUrl: "",
+    prefillFromClipboard: true,
+    restore: () => restoreCursor(view, start),
+  });
+}
 
-  const popup = showPopup(view, start, (el) => {
-    el.createDiv({ cls: "line-actions-popover-title", text: t("popoverLinkTitle") });
-    const form = el.createDiv({ cls: "line-actions-popover-form" });
-
-    const textRow = form.createDiv({ cls: "line-actions-popover-row" });
-    textRow.createSpan({ cls: "line-actions-popover-field-label", text: t("popoverLinkText") });
-    const textInput = textRow.createEl("input", {
-      cls: "line-actions-popover-input",
-      attr: {
-        type: "text",
-        value: selected.split("\n")[0] ?? "",
-        placeholder: t("popoverLinkTextPh"),
-      },
-    });
-
-    const urlRow = form.createDiv({ cls: "line-actions-popover-row" });
-    urlRow.createSpan({ cls: "line-actions-popover-field-label", text: t("popoverLinkUrl") });
-    const urlInput = urlRow.createEl("input", {
-      cls: "line-actions-popover-input",
-      attr: { type: "text", placeholder: t("popoverLinkUrlPh") },
-    });
-
-    const hint = form.createDiv({ cls: "line-actions-popover-hint", text: t("popoverLinkHint") });
-    const error = form.createDiv({ cls: "line-actions-popover-error" });
-
-    const submit = (): void => {
-      const url = urlInput.value.trim();
-      const check = checkUrl(url);
-      if (!check.ok) {
-        error.textContent = check.message;
-        error.classList.add("is-visible");
-        urlInput.focus();
-        return;
-      }
-      const label = textInput.value.trim() || url;
-      // Markdown 里 ] 与 ) 会提前闭合语法，插入前转义
-      const text = label.replace(/([[\]])/g, "\\$1");
-      const target = url.replace(/([()])/g, "\\$1");
-      const markdown = `[${text}](${target})`;
-      view.dispatch({
-        changes: { from: start, to: end, insert: markdown },
-        selection: { anchor: start + markdown.length },
-      });
-      closePopup();
+/** 编辑链接：由编辑器右键菜单调用，预填原链接并整条替换；取消时恢复原选区 */
+export function openLinkEditor(view: EditorView, from: number, to: number, link: ParsedLink): void {
+  const start = Math.max(0, Math.min(from, view.state.doc.length));
+  const end = Math.max(start, Math.min(to, view.state.doc.length));
+  openLinkForm(view, start, end, {
+    title: t("popoverEditLinkTitle"),
+    confirmLabel: t("popoverUpdate"),
+    initialText: link.text,
+    initialUrl: link.url,
+    prefillFromClipboard: false,
+    link,
+    restore: () => {
+      view.dispatch({ selection: { anchor: start, head: end } });
       view.focus();
-    };
-
-    const foot = form.createDiv({ cls: "line-actions-popover-foot" });
-    const cancel = foot.createEl("button", {
-      cls: "line-actions-popover-btn",
-      text: t("popoverCancel"),
-      attr: { type: "button" },
-    });
-    cancel.addEventListener("click", (event) => {
-      event.preventDefault();
-      closePopup();
-      restoreCursor(view, start);
-    });
-    const confirm = foot.createEl("button", {
-      cls: "line-actions-popover-btn is-primary",
-      text: t("popoverInsert"),
-      attr: { type: "button" },
-    });
-    confirm.addEventListener("click", (event) => {
-      event.preventDefault();
-      submit();
-    });
-
-    // Enter 确认；ESC 由 showPopup 的全局监听统一处理（提前 stopPropagation 避免被 Obsidian 快捷键吃掉）
-    for (const input of [textInput, urlInput]) {
-      input.addEventListener("keydown", (event) => {
-        event.stopPropagation();
-        if (event.key === "Enter") {
-          event.preventDefault();
-          submit();
-        }
-      });
-    }
-    urlInput.addEventListener("input", () => {
-      error.textContent = "";
-      error.classList.remove("is-visible");
-      hint.classList.remove("is-hidden");
-    });
-
-    // 焦点延迟到同步调用方（工具条 view.focus()）之后；预填内容时光标留在末尾
-    window.setTimeout(() => {
-      if (activePopup !== popup) return;
-      urlInput.focus();
-      urlInput.setSelectionRange(urlInput.value.length, urlInput.value.length);
-    }, 0);
-
-    // 剪贴板里是 URL 时自动填入；权限被拒或内容不是链接则静默跳过
-    void (async () => {
-      try {
-        const candidate = (await navigator.clipboard.readText()).trim();
-        if (activePopup !== popup || !candidate || urlInput.value.trim()) return;
-        if (!checkUrl(candidate).ok) return;
-        urlInput.value = candidate;
-        hint.classList.add("is-hidden");
-      } catch {
-        /* 无权限 / 非安全上下文：忽略 */
-      }
-    })();
+    },
   });
 }

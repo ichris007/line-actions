@@ -12,6 +12,7 @@ import {
   type Editor,
   type SliderComponent,
 } from "obsidian";
+import { registerEditorContextMenu } from "./contextMenu";
 import { createLineActionsExtension, disposeBadge } from "./gutter";
 import { LineActionsSlashSuggest, closeSlashMenu } from "./slash";
 import { createSlashHintExtension, refreshSlashHint } from "./slashHint";
@@ -72,6 +73,7 @@ export default class LineActionsPlugin extends Plugin {
     this.registerEditorExtension(createSlashHintExtension(this));
     this.slashSuggest = new LineActionsSlashSuggest(this);
     this.registerEditorSuggest(this.slashSuggest);
+    registerEditorContextMenu(this);
     this.addSettingTab(new LineActionsSettingTab(this.app, this));
     this.registerPaletteCommands();
     // 插件禁用/重载后，让已打开的编辑器重新应用扩展配置（含行首浮层 ViewPlugin）。

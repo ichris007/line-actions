@@ -95,6 +95,8 @@ Wrap-format commands stack, and applying the same wrap format again removes it.
 
 The **Insert Markdown link** action opens a small input. If text is selected, it is used as the link text; otherwise you can type both text and URL. If the clipboard contains a URL, it is offered in the URL field. **Enter** inserts, **Escape** cancels, and the cursor stays at the inserted link.
 
+**Edit Link (Line Actions)** appears in the context menu when the selection is exactly one link or the cursor is inside a link; it also appears when right-clicking a rendered external link. A selection containing several links does not add duplicate items: only the link under the cursor is handled. It opens a native dialog prefilled with that link's text and URL; confirming replaces just that link and preserves the image `!`, Obsidian size suffix, and title; clearing the URL and updating removes the link formatting and keeps plain text (images degrade to their alt text). The plugin name keeps it distinct from Obsidian's built-in link editing.
+
 ### 3.2 Inserting content
 
 The **Insert** category groups cursor-level insertions first (date, time, wikilink, embed, Markdown link, tag, image/attachment, task, footnote), followed by whole-line or block insertions (code block, callout, horizontal rule, table, math block), separated by a divider.

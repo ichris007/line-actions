@@ -1705,3 +1705,27 @@ body .cm-gutters-before:has(> .line-actions-gutter) > .cm-gutter.cm-lineNumbers 
   user-select: none;
   white-space: pre;
 }
+
+/* 编辑链接弹窗：加宽窗口，并让「链接地址」独占整行，长 URL 能显示更多 */
+.modal-container.la-edit-link-modal {
+  width: min(720px, 92vw);
+  max-width: min(720px, 92vw);
+}
+.la-edit-link-modal .la-edit-link-url-row {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+.la-edit-link-modal .la-edit-link-url-row .setting-item-control {
+  width: 100%;
+}
+.la-edit-link-modal .la-edit-link-url-row input[type="text"] {
+  width: 100%;
+}
+
+/* 插入链接浮层：与编辑链接弹窗同宽，长 URL 能显示更多（不影响 Callout 类型列表）。
+   fixed 浮层默认收缩到内容宽度，只放 max-width 不会变宽，必须显式给 width。 */
+.line-actions-popover.line-actions-link-popover {
+  width: min(480px, 92vw);
+  max-width: min(480px, 92vw);
+}

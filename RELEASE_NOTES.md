@@ -1,9 +1,18 @@
+## Line Actions 0.8.0
+
+A follow-up release: an empty-line hint that teaches the Slash menu, link editing from the context menu, and wider link inputs.
+
+- **Empty-line Slash hint:** when the cursor is at the start of an empty line, a faint localized hint (`Press '/' for commands` / 「按 / 调出命令」) reminds you that `/` opens the menu. It disappears as soon as you type, only shows in the focused editor, and can be turned off in Settings (`slashHintEnabled`, on by default).
+- **Edit Link in the context menu:** selecting exactly one link, placing the cursor inside a link, or right-clicking a rendered external link (`url-menu`) adds **Edit Link (Line Actions)**. It opens a native modal prefilled with that link, replaces just that link on confirm (image `!`, size suffix, and title preserved), and clears link formatting to plain text when you empty the URL and update.
+- **Wider link inputs:** the Edit Link dialog and the Insert Markdown link field are wider for long URLs; the insert popover stays compact at 480 px.
+
+Includes all features from 0.7.0 and earlier. No breaking changes; schema v22 adds one option that defaults to on.
+
 ## Line Actions 0.7.0
 
 A feature release introducing a Slash command menu built on the same unified command library as the toolbars, plus hotkey hints and a keyboard-friendly callout picker.
 
 - **Slash menu:** type `/` at line start to open a searchable menu (arrow keys + Enter, Esc / space to close). Optionally trigger after a space too. A hint explains how to avoid a duplicate menu from Obsidian's core Slash commands.
-- **Empty-line Slash hint:** when the cursor is at the start of an empty line, a faint hint (`Press '/' for commands`) reminds you that `/` opens the menu. It disappears as soon as you type and can be turned off in Settings.
 - **Unified commands:** the Slash menu is just another entry point — it aggregates your enabled Line Actions commands and all Obsidian commands, and runs them through the same executor as the line toolbar and selection panel. No second command list to maintain.
 - **Recent commands:** remember successfully executed commands by stable id, show them at the top, move repeats to the front, with on/off and a keep-count setting (5/8/10/20).
 - **Pinned commands:** pin from the menu (the icon and accent color update immediately) or reorder in Settings; show above or below Recent.
