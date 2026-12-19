@@ -14,6 +14,7 @@ import {
 } from "obsidian";
 import { createLineActionsExtension, disposeBadge } from "./gutter";
 import { LineActionsSlashSuggest, closeSlashMenu } from "./slash";
+import { createSlashHintExtension, refreshSlashHint } from "./slashHint";
 import { closeToolbar, openToolbar } from "./toolbar";
 import {
   closeSelectionPanel,
@@ -68,6 +69,7 @@ export default class LineActionsPlugin extends Plugin {
     await this.loadSettings();
     this.registerEditorExtension(createLineActionsExtension(this));
     this.registerEditorExtension(createSelectionExtension(this));
+    this.registerEditorExtension(createSlashHintExtension(this));
     this.slashSuggest = new LineActionsSlashSuggest(this);
     this.registerEditorSuggest(this.slashSuggest);
     this.addSettingTab(new LineActionsSettingTab(this.app, this));
@@ -186,6 +188,7 @@ export default class LineActionsPlugin extends Plugin {
     closeSelectionPanel();
     this.refreshCommandNames();
     this.slashSuggest?.refreshInstructions();
+    refreshSlashHint(this);
     void this.saveSettings();
   }
 }
@@ -588,6 +591,22 @@ class LineActionsSettingTab extends PluginSettingTab {
             .onChange(async (value) => {
               this.plugin.settings.slashEnabled = value;
               await this.plugin.saveSettings();
+              refreshSlashHint(this.plugin);
+            }),
+        );
+      },
+    });
+    this.row(slashRows, {
+      title: t("slashHintEnabled"),
+      desc: t("slashHintEnabledDesc"),
+      fill: (control) => {
+        new Setting(control).addToggle((toggle) =>
+          toggle
+            .setValue(this.plugin.settings.slashHintEnabled)
+            .onChange(async (value) => {
+              this.plugin.settings.slashHintEnabled = value;
+              await this.plugin.saveSettings();
+              refreshSlashHint(this.plugin);
             }),
         );
       },

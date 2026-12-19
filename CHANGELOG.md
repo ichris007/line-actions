@@ -5,6 +5,7 @@
 A feature release: a Slash command menu that reuses the same unified command library as the existing toolbars.
 
 - **Slash menu.** Type `/` at the start of a line to open a searchable command menu. Arrow keys navigate, Enter executes, Esc / space dismisses. By default it triggers only at line start; turn off "Trigger only at line start" to also trigger after a space. If Obsidian's core Slash commands show a second menu, the setting includes a hint to disable the core one.
+- **Empty-line Slash hint.** When the cursor is at the start of an empty line, a faint hint (`Press '/' for commands`) reminds you that `/` opens the command menu. It hides as soon as you type, and can be turned off with a new setting.
 - **One command library, three entry points.** The Slash menu adds no separate command list: it aggregates the enabled commands from your categories plus all Obsidian commands, and executes everything through the same dispatcher used by the line toolbar and the selection panel. Future command types need to be implemented once.
 - **Recent commands.** Successfully executed commands are remembered (by stable command id, so renaming keeps history valid) and shown at the top of the Slash menu. Duplicate executions move the command to the front instead of adding a duplicate. Configurable on/off and keep count (5 / 8 / 10 / 20).
 - **Pinned commands.** Pin favorites from the Slash menu itself (pin icon) or manage them in Settings with drag-and-drop ordering. Pinned commands show above or below Recent per your choice. Recent and Pin are stored as id lists, not as extra categories.
@@ -15,7 +16,7 @@ A feature release: a Slash command menu that reuses the same unified command lib
 - **Shift + Arrow selection toolbar (off by default).** A new setting controls whether releasing Shift + Arrow keys after a keyboard selection opens the selection toolbar (following the trigger mode). Default off; mouse selection is unaffected.
 - **Cursor stays after the new mark.** Line-prefix commands (headings, lists, quote, inline code, plain text) now map the cursor through the rewrite, so on an empty or prefixed line the cursor lands after `## ` instead of before it. Inserting a callout (or converting lines to one) leaves the cursor after the following `>` quote marker so you can type the body right away.
 - **Localized Slash menu.** Built-in command names, category labels, and the footer key hints in the Slash menu now follow the plugin language instead of staying in Chinese in the English UI.
-- New settings schema version 21; existing configurations are upgraded in place with all new options at sensible defaults.
+- New settings schema version 22; existing configurations are upgraded in place with all new options at sensible defaults.
 
 ## 0.6.1
 

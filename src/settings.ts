@@ -107,6 +107,8 @@ export interface LineActionsSettings {
   // ── v20：Slash 菜单 / 最近命令 / 固定命令 ──
   /** 是否启用 Slash（输入 / 弹出命令菜单） */
   slashEnabled: boolean;
+  /** v22：光标位于空行行首时是否显示灰色「按 / 调出命令」提示 */
+  slashHintEnabled: boolean;
   /** 是否仅在行首触发 Slash（关闭后空格后也可触发）；升级保留用户选择 */
   slashLineStartOnly: boolean;
   /** Slash 菜单是否显示命令所属分类 */
@@ -160,8 +162,8 @@ export function togglePin(ids: string[], key: string): string[] {
   return ids.includes(key) ? ids.filter((id) => id !== key) : [...ids, key];
 }
 
-/** 当前配置版本：v2 新增 H4-H6 与插入类命令；v3 新增"插入图片"；v4 精简重复/无效命令；v5 归位 h1-h6 顺序；v6 新增选区格式分类与选中即弹设置；v7 新增多行处理分类；v8 新增缩进行首对齐与标题升降级命令；v9 新增格式刷/撤销/重做并统一插入类图标；v10 统一多处命令图标；v11 移除格式刷命令；v12 插入分类行内/块操作分组排序；v13 新增插入任务；v14 新增脚注与注释；v15 更新三项默认值（位置/布局/一级触发）并调整默认命令集；v16 分类/命令拖动排序 + 可配置分隔条；v17 为格式/调整/插入/多行处理四类增加默认分隔条并归位调整分类顺序；v18 选区工具条可配置命令（命令级显示开关 + 一级数量上限）；v19 双击空白处显示行工具栏；v20 Slash 菜单 / 最近命令 / 固定命令；v21 Shift+方向键选区弹工具栏开关（默认关闭） */
-const CURRENT_SCHEMA_VERSION = 21;
+/** 当前配置版本：v2 新增 H4-H6 与插入类命令；v3 新增"插入图片"；v4 精简重复/无效命令；v5 归位 h1-h6 顺序；v6 新增选区格式分类与选中即弹设置；v7 新增多行处理分类；v8 新增缩进行首对齐与标题升降级命令；v9 新增格式刷/撤销/重做并统一插入类图标；v10 统一多处命令图标；v11 移除格式刷命令；v12 插入分类行内/块操作分组排序；v13 新增插入任务；v14 新增脚注与注释；v15 更新三项默认值（位置/布局/一级触发）并调整默认命令集；v16 分类/命令拖动排序 + 可配置分隔条；v17 为格式/调整/插入/多行处理四类增加默认分隔条并归位调整分类顺序；v18 选区工具条可配置命令（命令级显示开关 + 一级数量上限）；v19 双击空白处显示行工具栏；v20 Slash 菜单 / 最近命令 / 固定命令；v21 Shift+方向键选区弹工具栏开关（默认关闭）；v22 空行行首 Slash 灰色提示开关（默认开启） */
+const CURRENT_SCHEMA_VERSION = 22;
 
 /**
  * 把一项从 from 移动到 insertBefore 之前（insertBefore 按"用户拖之前的可见列表"计）。
@@ -874,6 +876,8 @@ export function migrateSettings(data: unknown): LineActionsSettings {
     locale: normalizeLocale(obj.locale),
     // v20：Slash / 最近 / 固定命令。缺省值保证存量配置升级后行为稳定。
     slashEnabled: obj.slashEnabled !== false,
+    // v22：新字段，默认开启（存量配置升级后也显示提示）
+    slashHintEnabled: obj.slashHintEnabled !== false,
     slashLineStartOnly: obj.slashLineStartOnly !== false,
     slashShowCategory: obj.slashShowCategory === true,
     slashFuzzySearch: obj.slashFuzzySearch !== false,
@@ -1017,6 +1021,7 @@ export const DEFAULT_SETTINGS: LineActionsSettings = {
   locale: "auto",
   categories: makeDefaultCategories(),
   slashEnabled: true,
+  slashHintEnabled: true,
   slashLineStartOnly: true,
   slashShowCategory: false,
   slashFuzzySearch: true,

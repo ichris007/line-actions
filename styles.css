@@ -1697,3 +1697,11 @@ body .cm-gutters-before:has(> .line-actions-gutter) > .cm-gutter.cm-lineNumbers 
   margin: 0 !important;
   background: transparent !important;
 }
+
+/* 空行行首的 Slash 灰色提示（CM6 widget，位于光标右侧） */
+.line-actions-slash-ghost-hint {
+  color: var(--text-faint);
+  pointer-events: none;
+  user-select: none;
+  white-space: pre;
+}

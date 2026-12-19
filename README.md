@@ -4,7 +4,7 @@
 
 **Your actions, right where you write.**
 
-Line Actions is a contextual action system for Obsidian. It brings editing commands closer to the content you're working on through two complementary entry points: a **line-start toolbar** for the current line and a **selection toolbar** for selected text and multiline blocks. Instead of a fixed set of buttons, you organize the categories, commands, and appearance yourself.
+Line Actions is a contextual action system for Obsidian. It brings editing commands closer to the content you're working on through three complementary entry points: a **line-start toolbar** for the current line, a **selection toolbar** for selected text and multiline blocks, and a **Slash command menu** that opens when you type `/` at the start of a line so you can search and run any command. Instead of a fixed set of buttons, you organize the categories, commands, and appearance yourself.
 
 ![Line Actions demo](./screenshot/line-actions-demo.gif)
 
@@ -19,13 +19,13 @@ Editing actions are often scattered across shortcuts, the command palette, menus
 - **Extensible** — combine built-in actions, custom text and formatting commands, and native Obsidian commands.
 - **Efficient** — reduce repeated menu navigation and keep common actions close to your writing.
 
-It is deliberately not another Notion-style toolbar, markdown formatter, or selection menu. Its difference is two contextual entry points over one configurable command system — working on characters, lines, and blocks.
+## 2 Three contextual entry points
 
-## 2 Two contextual entry points
+All three entry points share the same categories and commands: whichever one you open, it offers the commands you organized in settings. The Slash command menu additionally includes all Obsidian commands.
 
 ### 2.1 Line-start toolbar
 
-A marker appears at the start of the current line, reflecting its type — text, heading, quote, list, task, code, table, or callout — and opening a nearby toolbar for that line. Click the marker, or run **Open toolbar at cursor** from the command palette or a hotkey to open it where you are typing without moving the mouse back to the line start.
+A marker appears at the start of the current line, reflecting its type — text, heading, quote, list, task, code, table, or callout — and opening a nearby toolbar for that line.
 
 ![Line-start toolbar](./screenshot/line-toolbar.png)
 
@@ -58,9 +58,23 @@ Double-click behavior is configurable: double-clicking text keeps the normal sel
 
 When selecting with **Shift + arrow keys**, the selection panel can open after you release the arrow key. This is **off by default** and can be enabled in settings.
 
-## 3 What you can do?
+### 2.3 Slash command menu
 
-Line Actions ships with six built-in categories. Rename, reorder, enable, disable, or replace them with categories of your own.
+Type `/` at the start of a line to open the Slash command menu. It uses the same command library as the two toolbars: it gathers the enabled commands from your categories plus all Obsidian commands, so there is no second command list to maintain.
+
+- When the cursor sits at the start of an empty line, a faint hint (`Press '/' for commands`) reminds you that `/` opens the menu. You can turn it off in Settings.
+
+![Slash command menu](./screenshot/slash-menu.png)
+
+- Keep typing after `/` for cross-category fuzzy search (matches command titles, command IDs, and category names). Arrow keys navigate, **Enter** executes, and **Esc** or space closes. It triggers only at line start by default; you can also allow it after a space in settings.
+- Successfully executed commands are remembered under **Recent** at the top of the menu, and a repeated command moves back to the front. You can turn this off or choose how many to keep (5 / 8 / 10 / 20) in settings.
+- Click the pin icon on the right of a command to group it under **Pinned**, and click again to unpin. Pinned commands can appear above or below Recent, and their order can be changed by dragging in settings.
+- An option shows each command's category; commands with an Obsidian hotkey show it at the right of the row.
+- If Obsidian's core "Slash commands" is enabled and opens a second menu alongside this one, a hint in settings explains how to turn the core one off.
+
+## 3 What can you do?
+
+Line Actions ships with six built-in categories. Rename, reorder, enable, disable, or replace them with categories of your own. The same categories and commands appear in all three entry points: the line-start toolbar, the selection toolbar, and the Slash command menu (which also lists all Obsidian commands).
 
 | Category | What it does |
 | --- | --- |
@@ -85,17 +99,7 @@ The **Insert Markdown link** action opens a small input. If text is selected, it
 
 The **Insert** category groups cursor-level insertions first (date, time, wikilink, embed, Markdown link, tag, image/attachment, task, footnote), followed by whole-line or block insertions (code block, callout, horizontal rule, table, math block), separated by a divider.
 
-Callout actions open a picker of Obsidian's supported callout types.
-
-### 3.3 Slash command menu
-
-Type `/` at the start of a line to open the Slash command menu. It uses the same command library as the two toolbars: it gathers the enabled commands from your categories plus all Obsidian commands.
-
-- Arrow keys navigate, **Enter** executes, and **Esc** or space closes. It triggers only at line start by default; you can also allow it after a space in settings.
-- Successfully executed commands are remembered under **Recent** at the top of the menu. Pin frequently used commands with the pin icon to group them under **Pinned**; reorder pinned commands and choose whether they appear above or below Recent in settings.
-- Cross-category fuzzy search matches command titles, command IDs, and category names, with an optional category label on each row.
-- Commands with an Obsidian hotkey show it at the right of the row.
-- If Obsidian's core "Slash commands" is enabled and opens a second menu alongside this one, a hint in settings explains how to turn the core one off.
+Callout actions open a picker of Obsidian's supported callout types. The picker also works keyboard-only: **↑ ↓ ← →** move the highlight (wrapping at both ends), **Home / End** jump to the first or last type, **Enter** confirms, and **Esc** cancels.
 
 ## 4 Block editing
 
@@ -145,7 +149,7 @@ Each command can have its own name and icon. The icon picker and searchable Obsi
 
 ### 5.3 Choose what appears in the selection toolbar
 
-The selection toolbar does not have to be limited to formatting buttons. Enable **Show in selection toolbar** for any command to pin it to the first row. Original formatting commands come first, then a divider, then the commands you added. Control how many commands are visible and expand the rest when needed, or toggle the flag from the eye button at the right end of each command row.
+The selection toolbar does not have to be limited to formatting buttons. Enable **Show in selection toolbar** for any command to pin it to the first row. Original formatting commands come first, then a divider, then the commands you added. Control how many commands are visible and expand the rest when needed.
 
 ## 6 Quick start
 
@@ -179,7 +183,7 @@ These commands are also available in the command palette (bind hotkeys if you li
 
 | Settings tab | Main options |
 | --- | --- |
-| **General** | Language, toolbar position and spacing, layout, menu trigger modes, command display, hover delay, selection panel enablement and trigger, Shift + Arrow selection toggle, double-click behavior, selection toolbar command limit, and Slash menu options (trigger position, fuzzy search, category display, recent and pinned commands). |
+| **General** | Language, toolbar position and spacing, layout, menu trigger modes, command display, hover delay, selection panel enablement and trigger, Shift + Arrow selection toggle, double-click behavior, selection toolbar command limit, and Slash menu options (enable, empty-line hint, trigger only at line start, fuzzy search, category display, recent commands and count, pinned commands and position). |
 | **Commands** | Categories, commands, command types, icons, ordering, dividers, enabled state, and selection-toolbar visibility. Restore default order, and drag by the grip to reorder. |
 | **About** | Plugin information, version, GitHub link, and author information. |
 

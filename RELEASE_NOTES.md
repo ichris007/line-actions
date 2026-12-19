@@ -3,6 +3,7 @@
 A feature release introducing a Slash command menu built on the same unified command library as the toolbars, plus hotkey hints and a keyboard-friendly callout picker.
 
 - **Slash menu:** type `/` at line start to open a searchable menu (arrow keys + Enter, Esc / space to close). Optionally trigger after a space too. A hint explains how to avoid a duplicate menu from Obsidian's core Slash commands.
+- **Empty-line Slash hint:** when the cursor is at the start of an empty line, a faint hint (`Press '/' for commands`) reminds you that `/` opens the menu. It disappears as soon as you type and can be turned off in Settings.
 - **Unified commands:** the Slash menu is just another entry point — it aggregates your enabled Line Actions commands and all Obsidian commands, and runs them through the same executor as the line toolbar and selection panel. No second command list to maintain.
 - **Recent commands:** remember successfully executed commands by stable id, show them at the top, move repeats to the front, with on/off and a keep-count setting (5/8/10/20).
 - **Pinned commands:** pin from the menu (the icon and accent color update immediately) or reorder in Settings; show above or below Recent.
