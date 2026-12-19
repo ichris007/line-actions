@@ -13,13 +13,14 @@ import {
   type SliderComponent,
 } from "obsidian";
 import { createLineActionsExtension, disposeBadge } from "./gutter";
+import { LineActionsSlashSuggest, closeSlashMenu } from "./slash";
 import { closeToolbar, openToolbar } from "./toolbar";
 import {
   closeSelectionPanel,
   createSelectionExtension,
   openSelectionPanelForView,
 } from "./selection";
-import { BUILTIN_RUNNERS } from "./actions";
+import { BUILTIN_RUNNERS, resolveCommand } from "./actions";
 import {
   t,
   setLocale,
@@ -37,6 +38,8 @@ import {
   DEFAULT_HOVER_EXPAND_DELAY,
   DEFAULT_TOOLBAR_GAP,
   DEFAULT_SELECTION_TOOLBAR_LIMIT,
+  RECENT_LIMIT_OPTIONS,
+  DEFAULT_RECENT_LIMIT,
   HOVER_EXPAND_DELAY_MAX,
   HOVER_EXPAND_DELAY_MIN,
   SELECTION_TOOLBAR_LIMIT_MAX,
@@ -59,11 +62,14 @@ import {
 export default class LineActionsPlugin extends Plugin {
   settings: LineActionsSettings = { ...DEFAULT_SETTINGS };
   private paletteCommands: { command: Command; label: () => string }[] = [];
+  private slashSuggest: LineActionsSlashSuggest | null = null;
 
   async onload(): Promise<void> {
     await this.loadSettings();
     this.registerEditorExtension(createLineActionsExtension(this));
     this.registerEditorExtension(createSelectionExtension(this));
+    this.slashSuggest = new LineActionsSlashSuggest(this);
+    this.registerEditorSuggest(this.slashSuggest);
     this.addSettingTab(new LineActionsSettingTab(this.app, this));
     this.registerPaletteCommands();
     // 插件禁用/重载后，让已打开的编辑器重新应用扩展配置（含行首浮层 ViewPlugin）。
@@ -73,6 +79,7 @@ export default class LineActionsPlugin extends Plugin {
   onunload(): void {
     closeToolbar();
     closeSelectionPanel();
+    closeSlashMenu();
     disposeBadge();
   }
 
@@ -178,6 +185,7 @@ export default class LineActionsPlugin extends Plugin {
     closeToolbar();
     closeSelectionPanel();
     this.refreshCommandNames();
+    this.slashSuggest?.refreshInstructions();
     void this.saveSettings();
   }
 }
@@ -484,6 +492,21 @@ class LineActionsSettingTab extends PluginSettingTab {
         );
       },
     });
+    // Shift + 方向键选区松键后弹出工具栏（默认关闭）
+    this.row(selRows, {
+      title: t("setKeyboardSelection"),
+      desc: t("descKeyboardSelection"),
+      fill: (control) => {
+        new Setting(control).addToggle((toggle) =>
+          toggle
+            .setValue(this.plugin.settings.keyboardSelectionEnabled === true)
+            .onChange(async (value) => {
+              this.plugin.settings.keyboardSelectionEnabled = value;
+              await this.plugin.saveSettings();
+            }),
+        );
+      },
+    });
     // 双击空白处显示当前行工具栏（双击文字仍走上面的选区设置）
     this.row(selRows, {
       title: t("setDoubleClickToolbar"),
@@ -549,6 +572,171 @@ class LineActionsSettingTab extends PluginSettingTab {
         });
       },
     });
+
+    // ── Slash 菜单 / 最近命令 / 固定命令 ──
+    const slashCard = body.createDiv({ cls: "la-settings-card" });
+    slashCard.createDiv({ cls: "la-settings-card-caption", text: t("sectionSlash") });
+    const slashRows = slashCard.createDiv({ cls: "la-settings-rows" });
+
+    this.row(slashRows, {
+      title: t("slashEnabled"),
+      desc: t("slashEnabledDesc"),
+      fill: (control) => {
+        new Setting(control).addToggle((toggle) =>
+          toggle
+            .setValue(this.plugin.settings.slashEnabled)
+            .onChange(async (value) => {
+              this.plugin.settings.slashEnabled = value;
+              await this.plugin.saveSettings();
+            }),
+        );
+      },
+    });
+    this.row(slashRows, {
+      title: t("slashLineStartOnly"),
+      desc: t("slashLineStartOnlyDesc"),
+      fill: (control) => {
+        new Setting(control).addToggle((toggle) =>
+          toggle
+            .setValue(this.plugin.settings.slashLineStartOnly)
+            .onChange(async (value) => {
+              this.plugin.settings.slashLineStartOnly = value;
+              await this.plugin.saveSettings();
+            }),
+        );
+      },
+    });
+    this.row(slashRows, {
+      title: t("slashFuzzySearch"),
+      desc: t("slashFuzzySearchDesc"),
+      fill: (control) => {
+        new Setting(control).addToggle((toggle) =>
+          toggle
+            .setValue(this.plugin.settings.slashFuzzySearch)
+            .onChange(async (value) => {
+              this.plugin.settings.slashFuzzySearch = value;
+              await this.plugin.saveSettings();
+            }),
+        );
+      },
+    });
+    this.row(slashRows, {
+      title: t("slashShowCategory"),
+      desc: t("slashShowCategoryDesc"),
+      fill: (control) => {
+        new Setting(control).addToggle((toggle) =>
+          toggle
+            .setValue(this.plugin.settings.slashShowCategory)
+            .onChange(async (value) => {
+              this.plugin.settings.slashShowCategory = value;
+              await this.plugin.saveSettings();
+            }),
+        );
+      },
+    });
+    this.row(slashRows, {
+      title: t("recentEnabled"),
+      desc: t("recentEnabledDesc"),
+      fill: (control) => {
+        new Setting(control).addToggle((toggle) =>
+          toggle
+            .setValue(this.plugin.settings.recentEnabled)
+            .onChange(async (value) => {
+              this.plugin.settings.recentEnabled = value;
+              await this.plugin.saveSettings();
+            }),
+        );
+      },
+    });
+    this.row(slashRows, {
+      title: t("recentLimit"),
+      fill: (control) => {
+        new Setting(control).addDropdown((dropdown) => {
+          for (const n of RECENT_LIMIT_OPTIONS) dropdown.addOption(String(n), String(n));
+          dropdown
+            .setValue(String(this.plugin.settings.recentLimit ?? DEFAULT_RECENT_LIMIT))
+            .onChange(async (value) => {
+              this.plugin.settings.recentLimit = Number(value);
+              await this.plugin.saveSettings();
+            });
+        });
+      },
+    });
+    this.row(slashRows, {
+      title: t("pinEnabled"),
+      desc: t("pinEnabledDesc"),
+      fill: (control) => {
+        new Setting(control).addToggle((toggle) =>
+          toggle
+            .setValue(this.plugin.settings.pinEnabled)
+            .onChange(async (value) => {
+              this.plugin.settings.pinEnabled = value;
+              await this.plugin.saveSettings();
+            }),
+        );
+      },
+    });
+    this.row(slashRows, {
+      title: t("pinPosition"),
+      fill: (control) => {
+        new Setting(control).addDropdown((dropdown) =>
+          dropdown
+            .addOption("above", t("pinPositionAbove"))
+            .addOption("below", t("pinPositionBelow"))
+            .setValue(this.plugin.settings.pinPosition)
+            .onChange(async (value) => {
+              this.plugin.settings.pinPosition = value as "above" | "below";
+              await this.plugin.saveSettings();
+            }),
+        );
+      },
+    });
+    // 固定命令列表：拖动排序 + 移除按钮（复用现有 DnD 基建）
+    const pinListRow = this.row(slashRows, {
+      title: t("pinList"),
+      desc: t("pinListDesc"),
+      fill: () => {},
+    });
+    const pinListHost = pinListRow.createDiv({ cls: "la-pin-list" });
+    const renderPinList = (): void => {
+      pinListHost.empty();
+      const ids = this.plugin.settings.pinnedCommandIds;
+      if (ids.length === 0) {
+        pinListHost.createDiv({ cls: "la-pin-empty", text: t("pinEmpty") });
+        return;
+      }
+      const pinRows: HTMLElement[] = [];
+      ids.forEach((key) => {
+        const resolved = resolveCommand(key, this.plugin.app, this.plugin.settings);
+        const label = resolved ? resolved.title : key;
+        const rowEl = pinListHost.createDiv({ cls: "la-pin-item" });
+        this.dragGrip(rowEl, (delta) => {
+          const from = ids.indexOf(key);
+          const target = from + delta;
+          if (target < 0 || target >= ids.length) return;
+          this.plugin.settings.pinnedCommandIds = moveItem(ids, from, delta < 0 ? target : target + 1);
+          void this.plugin.saveSettings();
+          renderPinList();
+        });
+        rowEl.createSpan({ cls: "la-pin-item-title", text: label });
+        const remove = rowEl.createSpan({ cls: "la-pin-item-remove" });
+        setIcon(remove, "x");
+        remove.addEventListener("click", () => {
+          this.plugin.settings.pinnedCommandIds = ids.filter((k) => k !== key);
+          void this.plugin.saveSettings();
+          renderPinList();
+        });
+        pinRows.push(rowEl);
+      });
+      this.bindDragSort(pinRows, (from, insertBefore) => {
+        const next = moveItem(this.plugin.settings.pinnedCommandIds, from, insertBefore);
+        this.plugin.settings.pinnedCommandIds = next;
+        void this.plugin.saveSettings();
+        renderPinList();
+      });
+    };
+    renderPinList();
+    slashRows.createDiv({ cls: "la-settings-hint", text: t("slashCoreHint") });
   }
 
   /** 拖拽排序的把手：draggable=true，键盘方向键也可移动（无障碍） */

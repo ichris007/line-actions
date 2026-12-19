@@ -94,6 +94,8 @@ export interface LineActionsSettings {
   selectionEnabled: boolean;
   /** 选区工具栏触发方式：auto=选中即弹 / button=小按钮点击才弹 */
   selectionTrigger: SelectionTrigger;
+  /** 是否在 Shift + 方向键选区松开方向键时弹出选区工具栏；默认关闭 */
+  keyboardSelectionEnabled: boolean;
   /** 双击编辑区域空白处（无选区）时是否显示当前行工具栏；双击文字仍走选区面板，不受此项影响 */
   doubleClickToolbar: boolean;
   /** 选区工具条一级最多平铺多少条标记命令，超出的用 ▸ 就地展开 */
@@ -102,6 +104,27 @@ export interface LineActionsSettings {
   locale: Locale;
   /** 用户可编辑的分类与命令，完全取代旧的固定 enabled 表 */
   categories: CommandCategory[];
+  // ── v20：Slash 菜单 / 最近命令 / 固定命令 ──
+  /** 是否启用 Slash（输入 / 弹出命令菜单） */
+  slashEnabled: boolean;
+  /** 是否仅在行首触发 Slash（关闭后空格后也可触发）；升级保留用户选择 */
+  slashLineStartOnly: boolean;
+  /** Slash 菜单是否显示命令所属分类 */
+  slashShowCategory: boolean;
+  /** Slash 搜索是否启用模糊匹配（关闭则严格 includes） */
+  slashFuzzySearch: boolean;
+  /** 是否启用最近命令 */
+  recentEnabled: boolean;
+  /** 最近命令保留数量（5/8/10/20） */
+  recentLimit: number;
+  /** 是否启用固定命令 */
+  pinEnabled: boolean;
+  /** 固定命令显示在最近命令上方还是下方 */
+  pinPosition: "above" | "below";
+  /** 最近命令 ID 列表（commandKey），最新在前 */
+  recentCommandIds: string[];
+  /** 固定命令 ID 列表（commandKey） */
+  pinnedCommandIds: string[];
   /** 配置结构版本：用于新增命令时对用户已有配置做一次性增量升级 */
   schemaVersion?: number;
 }
@@ -121,8 +144,24 @@ export const DEFAULT_SELECTION_TOOLBAR_LIMIT = 8;
 export const SELECTION_TOOLBAR_LIMIT_MIN = 1;
 export const SELECTION_TOOLBAR_LIMIT_MAX = 20;
 
-/** 当前配置版本：v2 新增 H4-H6 与插入类命令；v3 新增"插入图片"；v4 精简重复/无效命令；v5 归位 h1-h6 顺序；v6 新增选区格式分类与选中即弹设置；v7 新增多行处理分类；v8 新增缩进行首对齐与标题升降级命令；v9 新增格式刷/撤销/重做并统一插入类图标；v10 统一多处命令图标；v11 移除格式刷命令；v12 插入分类行内/块操作分组排序；v13 新增插入任务；v14 新增脚注与注释；v15 更新三项默认值（位置/布局/一级触发）并调整默认命令集；v16 分类/命令拖动排序 + 可配置分隔条；v17 为格式/调整/插入/多行处理四类增加默认分隔条并归位调整分类顺序；v18 选区工具条可配置命令（命令级显示开关 + 一级数量上限） */
-const CURRENT_SCHEMA_VERSION = 19;
+/** 最近命令保留数量：默认值与可选项（下拉固定选项） */
+export const DEFAULT_RECENT_LIMIT = 8;
+export const RECENT_LIMIT_OPTIONS = [5, 8, 10, 20] as const;
+
+/** 把最近命令 key 推到列表最前：去重、截断到上限，返回新数组（不修改入参） */
+export function pushRecent(ids: string[], key: string, limit: number): string[] {
+  if (!key) return ids.slice();
+  return [key, ...ids.filter((id) => id !== key)].slice(0, Math.max(1, limit));
+}
+
+/** 切换固定命令：已存在则移除，否则追加到末尾，返回新数组（不修改入参） */
+export function togglePin(ids: string[], key: string): string[] {
+  if (!key) return ids.slice();
+  return ids.includes(key) ? ids.filter((id) => id !== key) : [...ids, key];
+}
+
+/** 当前配置版本：v2 新增 H4-H6 与插入类命令；v3 新增"插入图片"；v4 精简重复/无效命令；v5 归位 h1-h6 顺序；v6 新增选区格式分类与选中即弹设置；v7 新增多行处理分类；v8 新增缩进行首对齐与标题升降级命令；v9 新增格式刷/撤销/重做并统一插入类图标；v10 统一多处命令图标；v11 移除格式刷命令；v12 插入分类行内/块操作分组排序；v13 新增插入任务；v14 新增脚注与注释；v15 更新三项默认值（位置/布局/一级触发）并调整默认命令集；v16 分类/命令拖动排序 + 可配置分隔条；v17 为格式/调整/插入/多行处理四类增加默认分隔条并归位调整分类顺序；v18 选区工具条可配置命令（命令级显示开关 + 一级数量上限）；v19 双击空白处显示行工具栏；v20 Slash 菜单 / 最近命令 / 固定命令；v21 Shift+方向键选区弹工具栏开关（默认关闭） */
+const CURRENT_SCHEMA_VERSION = 21;
 
 /**
  * 把一项从 from 移动到 insertBefore 之前（insertBefore 按"用户拖之前的可见列表"计）。
@@ -824,6 +863,8 @@ export function migrateSettings(data: unknown): LineActionsSettings {
     ),
     selectionEnabled: obj.selectionEnabled ?? true,
     selectionTrigger: obj.selectionTrigger === "button" ? "button" : "auto",
+    // v21：新字段，默认关闭（存量配置升级后同样关闭）
+    keyboardSelectionEnabled: obj.keyboardSelectionEnabled === true,
     // v19：新字段，存量配置缺省补默认开启；双击文字的行为不受此项控制
     doubleClickToolbar: obj.doubleClickToolbar !== false,
     selectionToolbarLimit:
@@ -831,6 +872,19 @@ export function migrateSettings(data: unknown): LineActionsSettings {
         ? Math.min(SELECTION_TOOLBAR_LIMIT_MAX, Math.max(SELECTION_TOOLBAR_LIMIT_MIN, Math.round(rawLimit)))
         : DEFAULT_SELECTION_TOOLBAR_LIMIT,
     locale: normalizeLocale(obj.locale),
+    // v20：Slash / 最近 / 固定命令。缺省值保证存量配置升级后行为稳定。
+    slashEnabled: obj.slashEnabled !== false,
+    slashLineStartOnly: obj.slashLineStartOnly !== false,
+    slashShowCategory: obj.slashShowCategory === true,
+    slashFuzzySearch: obj.slashFuzzySearch !== false,
+    recentEnabled: obj.recentEnabled !== false,
+    recentLimit: (RECENT_LIMIT_OPTIONS as readonly number[]).includes(obj.recentLimit as number)
+      ? (obj.recentLimit as number)
+      : DEFAULT_RECENT_LIMIT,
+    pinEnabled: obj.pinEnabled !== false,
+    pinPosition: obj.pinPosition === "below" ? "below" : "above",
+    recentCommandIds: Array.isArray(obj.recentCommandIds) ? obj.recentCommandIds.filter((x): x is string => typeof x === "string") : [],
+    pinnedCommandIds: Array.isArray(obj.pinnedCommandIds) ? obj.pinnedCommandIds.filter((x): x is string => typeof x === "string") : [],
   };
 
   if (Array.isArray(obj.categories)) {
@@ -957,9 +1011,20 @@ export const DEFAULT_SETTINGS: LineActionsSettings = {
   hoverExpandDelay: DEFAULT_HOVER_EXPAND_DELAY,
   selectionEnabled: true,
   selectionTrigger: "auto",
+  keyboardSelectionEnabled: false,
   doubleClickToolbar: true,
   selectionToolbarLimit: DEFAULT_SELECTION_TOOLBAR_LIMIT,
   locale: "auto",
   categories: makeDefaultCategories(),
+  slashEnabled: true,
+  slashLineStartOnly: true,
+  slashShowCategory: false,
+  slashFuzzySearch: true,
+  recentEnabled: true,
+  recentLimit: DEFAULT_RECENT_LIMIT,
+  pinEnabled: true,
+  pinPosition: "above",
+  recentCommandIds: [],
+  pinnedCommandIds: [],
   schemaVersion: CURRENT_SCHEMA_VERSION,
 };

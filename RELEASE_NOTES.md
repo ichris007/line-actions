@@ -1,3 +1,21 @@
+## Line Actions 0.7.0
+
+A feature release introducing a Slash command menu built on the same unified command library as the toolbars, plus hotkey hints and a keyboard-friendly callout picker.
+
+- **Slash menu:** type `/` at line start to open a searchable menu (arrow keys + Enter, Esc / space to close). Optionally trigger after a space too. A hint explains how to avoid a duplicate menu from Obsidian's core Slash commands.
+- **Unified commands:** the Slash menu is just another entry point — it aggregates your enabled Line Actions commands and all Obsidian commands, and runs them through the same executor as the line toolbar and selection panel. No second command list to maintain.
+- **Recent commands:** remember successfully executed commands by stable id, show them at the top, move repeats to the front, with on/off and a keep-count setting (5/8/10/20).
+- **Pinned commands:** pin from the menu (the icon and accent color update immediately) or reorder in Settings; show above or below Recent.
+- **Fuzzy cross-category search** over command titles, command ids, and categories, with an option to display each command's category.
+- **Hotkey hints:** commands with an Obsidian hotkey (custom or default) show it on the right of the row, formatted like the Hotkeys settings tab.
+- **Compact rows:** tighter padding fits more commands into the same menu height.
+- **Keyboard-friendly callout picker:** the callout type panel (insert or convert) works without a mouse — ↑↓←→ move the highlight (wrapping), Home / End jump to the ends, Enter confirms, Esc cancels, with a footer hint.
+- **Optional Shift + Arrow selection toolbar (off by default):** a setting controls whether releasing Shift + Arrow keys after selecting with the keyboard opens the selection toolbar (following the trigger mode).
+- **Cursor position fix:** line-prefix commands (headings, lists, quote, inline code, plain text) now keep the cursor after the new mark (`## |`) instead of jumping before it (`|## `); inserting a callout leaves the cursor after the following `>` quote marker, ready for the body text.
+- **Localized Slash menu:** built-in command names, category labels, and footer hints now follow the plugin language.
+
+Includes all features from 0.6.1 and earlier. No breaking changes to existing configurations.
+
 ## Line Actions 0.6.1
 
 A small compatibility patch for the Minimal theme.

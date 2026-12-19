@@ -1,7 +1,7 @@
 import { EditorView, ViewPlugin } from "@codemirror/view";
 import { Notice, setIcon } from "obsidian";
 import type LineActionsPlugin from "./main";
-import { executeBlockCommand, executeCommand, executeWrapCommand } from "./actions";
+import { executeBlockCommand, executeWrapCommand, recordRecent, runCommand } from "./actions";
 import { renderCommandIcon } from "./icon";
 import { t, resolveCommandTitle, resolveCategoryLabel } from "./i18n";
 import type { CommandCategory, CustomCommand } from "./settings";
@@ -127,7 +127,7 @@ function selectionToolbarCommands(plugin: LineActionsPlugin): SelectionToolbarGr
  */
 function runSelectionCommand(plugin: LineActionsPlugin, command: CustomCommand): void {
   if (command.type === "wrap") {
-    runWrap(command);
+    runWrap(plugin, command);
   } else if (command.type === "block") {
     runBlockCommand(plugin, command);
   } else {
@@ -136,12 +136,14 @@ function runSelectionCommand(plugin: LineActionsPlugin, command: CustomCommand):
 }
 
 /** 让选区面板执行一条包裹命令，并把选区快照更新为新范围（支持连续叠加） */
-function runWrap(command: CustomCommand): void {
+function runWrap(plugin: LineActionsPlugin, command: CustomCommand): void {
   const snap = activeSnapshot;
   if (!snap) return;
   const next = executeWrapCommand(snap.view, snap.from, snap.to, command);
   if (next) {
     activeSnapshot = { ...snap, from: next.from, to: next.to };
+    // 弹窗类命令（wrap-link）返回 null 表示尚未真正执行，不计入最近命令
+    recordRecent(plugin, command);
   }
   // 执行后不关闭面板：用户可连续点多个格式；选区保持在新文本上
   snap.view.focus();
@@ -152,6 +154,8 @@ function runBlockCommand(plugin: LineActionsPlugin, command: CustomCommand): voi
   const snap = activeSnapshot;
   if (!snap) return;
   executeBlockCommand(snap.view, snap.from, snap.to, command);
+  // callout 类命令展开类型列表选完才真正执行，此处按"已触发"计入最近命令
+  recordRecent(plugin, command);
   closeSelectionPanel();
   snap.view.focus();
 }
@@ -160,7 +164,7 @@ function runBlockCommand(plugin: LineActionsPlugin, command: CustomCommand): voi
 function runLineCommand(plugin: LineActionsPlugin, command: CustomCommand): void {
   const snap = activeSnapshot;
   if (!snap) return;
-  executeCommand(plugin.app, snap.view, snap.lineFrom, command);
+  runCommand(plugin.app, snap.view, snap.lineFrom, command, plugin);
   closeSelectionPanel();
   snap.view.focus();
 }
@@ -798,7 +802,8 @@ export function createSelectionExtension(plugin: LineActionsPlugin) {
           this.dblclick(event);
         },
         keyup(event: KeyboardEvent): void {
-          // Shift + 方向键的键盘选区，松开方向键时同样弹出
+          // Shift + 方向键的键盘选区：仅在设置中开启后，松开方向键时才弹出
+          if (!plugin.settings.keyboardSelectionEnabled) return;
           if (event.shiftKey && event.key.startsWith("Arrow")) {
             this.mouseup();
           }

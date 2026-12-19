@@ -2,7 +2,8 @@ import type { EditorView } from "@codemirror/view";
 import { Notice } from "obsidian";
 import type { App } from "obsidian";
 import { t } from "./i18n";
-import type { BlockActionId, BuiltinActionId, CustomCommand } from "./settings";
+import type { BlockActionId, BuiltinActionId, CustomCommand, LineActionsSettings } from "./settings";
+import { pushRecent } from "./settings";
 import { transformBlockLines } from "./blockText";
 import { openCalloutPicker, openLinkPrompt } from "./quickInputs";
 
@@ -18,8 +19,42 @@ function splitLine(text: string): { indent: string; body: string } {
 
 function replaceLine(view: EditorView, from: number, insert: string): void {
   const line = view.state.doc.lineAt(from);
-  if (line.text === insert) return;
-  view.dispatch({ changes: { from: line.from, to: line.to, insert } });
+  const oldText = line.text;
+  if (oldText === insert) return;
+  const newLen = insert.length;
+  const delta = newLen - oldText.length;
+  // 新旧行的公共前缀 / 公共后缀长度（不重叠），中间段 = 实际改动区间
+  let prefix = 0;
+  while (prefix < oldText.length && prefix < newLen && oldText[prefix] === insert[prefix]) prefix++;
+  let suffix = 0;
+  while (
+    suffix < oldText.length - prefix &&
+    suffix < newLen - prefix &&
+    oldText[oldText.length - 1 - suffix] === insert[newLen - 1 - suffix]
+  ) {
+    suffix++;
+  }
+  const oldMidEnd = oldText.length - suffix;
+  const blankLine = oldText.trim().length === 0;
+  // 改动段末尾落在新文本中时，跨过紧跟的空格（`##` + ` ` → 光标到正文前）
+  const midTarget = newLen - suffix + (/^\s*/.exec(insert.slice(newLen - suffix))?.[0].length ?? 0);
+  // 映射选区：行内位置落在被改写的中间段（含边界）时贴到新段末尾，
+  // 否则前缀段原样保留、后缀段整体平移。这样在空行/行首执行「二级标题」等命令后，
+  // 光标落在 `## ` 之后，而不是跑到行首标记前面。
+  const mapPos = (pos: number): number => {
+    if (pos < line.from) return pos;
+    if (pos > line.to) return pos + delta;
+    if (blankLine) return line.from + newLen;
+    const off = pos - line.from;
+    if (off < prefix) return pos;
+    if (off > oldMidEnd) return pos + delta;
+    return line.from + midTarget;
+  };
+  const main = view.state.selection.main;
+  view.dispatch({
+    changes: { from: line.from, to: line.to, insert },
+    selection: { anchor: mapPos(main.anchor), head: mapPos(main.head) },
+  });
 }
 
 function withPrefix(view: EditorView, from: number, prefix: string): void {
@@ -515,23 +550,27 @@ export function executeBlockCommand(
  * - builtin：查内置执行器表
  * - prefix / insert：对当前行做文本操作
  * - obsidian：执行 Obsidian 命令面板里的命令（走内部 API，带失败提示）
+ * 返回是否"确认执行成功"，供上层"成功才记最近命令"使用。
  */
 export function executeCommand(
   app: App,
   view: EditorView,
   from: number,
   command: CustomCommand,
-): void {
+): boolean {
   switch (command.type) {
     case "builtin": {
       const runner = BUILTIN_RUNNERS[command.value as BuiltinActionId];
-      if (runner) runner(view, from);
-      else new Notice(t("noticeUnknownBuiltin", command.value));
-      return;
+      if (runner) {
+        runner(view, from);
+        return true;
+      }
+      new Notice(t("noticeUnknownBuiltin", command.value));
+      return false;
     }
     case "prefix":
       setCustomPrefix(view, from, command.value);
-      return;
+      return true;
     case "insert":
       // 按命令配置选择插入位置：默认光标处，可改为悬停行行首；多行均继承所在行缩进
       if (command.insertPosition === "lineStart") {
@@ -539,18 +578,17 @@ export function executeCommand(
       } else {
         insertTextAtCursor(view, command.value);
       }
-      return;
+      return true;
     case "insertCode":
       // 代码块属于块操作：仍在悬停行下方插入
       insertCodeBlock(view, from, command.value, command.codeLang);
-      return;
+      return true;
     case "wrap":
       // 选区命令由 selection.ts 直接调用 executeWrapCommand；此处兜底取当前选区
       {
         const sel = view.state.selection.main;
-        executeWrapCommand(view, sel.from, sel.to, command);
+        return executeWrapCommand(view, sel.from, sel.to, command) !== null;
       }
-      return;
     case "block":
       // 多行块命令：选区面板用快照精确选区；行首工具条兜底用当前选区，
       // 无选区时把悬停行当作单行块处理
@@ -562,26 +600,26 @@ export function executeCommand(
         } else {
           executeBlockCommand(view, sel.from, sel.to, command);
         }
+        return true;
       }
-      return;
     case "obsidian": {
       if (!command.value) {
         new Notice(t("noticeEmptyCommandId"));
-        return;
+        return false;
       }
       // 插入标注块 / 外部链接：改成插件自己的浮层，不再直接执行 Obsidian 内置命令
       if (command.value === "editor:insert-callout") {
         openCalloutPicker(view, from);
-        return;
+        return true;
       }
       if (command.value === "editor:insert-link") {
         const sel = view.state.selection.main;
         openLinkPrompt(view, sel.from, sel.to);
-        return;
+        return true;
       }
       // 撤销/重做：直接走公开 Editor API，绕开 executeCommandById 的活动编辑器检查
       if (command.value === "editor:undo" || command.value === "editor:redo") {
-        if (undoRedoViaEditor(app, view, command.value === "editor:undo")) return;
+        if (undoRedoViaEditor(app, view, command.value === "editor:undo")) return true;
         // 拿不到 Editor 实例时继续走下面的 executeCommandById 兜底
       }
       const isCursorInsert = CURSOR_INSERT_COMMANDS.has(command.value);
@@ -590,16 +628,16 @@ export function executeCommand(
       // 作为行内插入，落在用户光标处而非悬停行
       if (command.value === "insert-current-date") {
         insertTextAtCursor(view, currentDateText());
-        return;
+        return true;
       }
       if (command.value === "insert-current-time") {
         insertTextAtCursor(view, currentTimeText());
-        return;
+        return true;
       }
       // 折叠/展开：优先用公开 Editor.exec("toggleFold")，绕开活动编辑器检查；
       // 该命令必须作用在悬停行，本质上属于行操作而非光标处插入
       if (command.value === "editor:toggle-fold") {
-        if (toggleFoldAtLine(app, view, from)) return;
+        if (toggleFoldAtLine(app, view, from)) return true;
         // 拿不到 Editor 实例时继续走下面的 executeCommandById 兜底
       }
       // 先把目标编辑器设为活动并聚焦，否则 editorCheckCallback 检查不到活动编辑器
@@ -615,20 +653,126 @@ export function executeCommand(
       }).commands;
       if (!commands?.executeCommandById) {
         new Notice(t("noticeUnsupported"));
-        return;
+        return false;
       }
       try {
         const ok = commands.executeCommandById(command.value);
         if (ok === false) {
           new Notice(t("noticeExecFail", command.value));
-        } else if (command.value === "editor:insert-callout") {
+          return false;
+        }
+        if (command.value === "editor:insert-callout") {
           // 内置命令插入的两行 callout 末尾再补一个空引用行 ">"
           appendCalloutTailRow(view);
         }
+        return true;
       } catch (error) {
         new Notice(t("noticeExecError", String(error)));
+        return false;
       }
-      return;
     }
   }
+}
+
+/** 生成命令的稳定 ID：自有命令用 la:<id>，Obsidian 原生命令用 cmd:<命令ID>。
+ *  只依赖命令自身，不依赖所在分类，故用户改名/移动分类后 Recent/Pin 仍然有效。 */
+export function commandKey(command: CustomCommand): string {
+  return command.type === "obsidian" && command.value
+    ? `cmd:${command.value}`
+    : `la:${command.id}`;
+}
+
+/** 记录最近命令所需的最小宿主接口（LineActionsPlugin 天然满足，避免 actions 依赖 main 造成循环）。 */
+export interface RecentHost {
+  settings: LineActionsSettings;
+  saveSettings(): Promise<void>;
+}
+
+/**
+ * 成功执行一条命令后记录到"最近命令"（成功才记），并持久化。
+ * 所有入口（行首工具条 / 选区面板 / Slash）共用这一处，保证行为一致。
+ */
+export function recordRecent(host: RecentHost, command: CustomCommand): boolean {
+  const settings = host.settings;
+  if (!settings.recentEnabled) return false;
+  const key = commandKey(command);
+  if (!key) return false;
+  const next = pushRecent(settings.recentCommandIds, key, settings.recentLimit);
+  const changed = next.length !== settings.recentCommandIds.length || next.some((k, i) => k !== settings.recentCommandIds[i]);
+  if (changed) {
+    settings.recentCommandIds = next;
+    void host.saveSettings();
+  }
+  return changed;
+}
+
+/**
+ * 统一执行 + 成功才记的薄包装：三个入口都应调用它而非直接调 executeCommand。
+ * 返回命令是否确认执行成功。
+ */
+export function runCommand(
+  app: App,
+  view: EditorView,
+  from: number,
+  command: CustomCommand,
+  host: RecentHost,
+): boolean {
+  const ok = executeCommand(app, view, from, command);
+  if (ok) recordRecent(host, command);
+  return ok;
+}
+
+/** Obsidian 命令的轻量信息（listCommands 返回结构，运行时接口未公开） */
+export interface ObsidianCommandInfo {
+  id: string;
+  name: string;
+}
+
+/** 读取 Obsidian 全库命令；不可用时返回空数组。 */
+export function listObsidianCommands(app: App): ObsidianCommandInfo[] {
+  const commands = (app as unknown as {
+    commands?: { listCommands?: () => ObsidianCommandInfo[] };
+  }).commands;
+  try {
+    return commands?.listCommands?.() ?? [];
+  } catch {
+    return [];
+  }
+}
+
+/** 把一条 Obsidian 原生命令包装成统一命令模型（供 Slash 聚合 / 反查用）。 */
+export function wrapObsidianCommand(info: ObsidianCommandInfo): CustomCommand {
+  return {
+    id: `obsidian:${info.id}`,
+    title: info.name,
+    icon: "terminal",
+    type: "obsidian",
+    value: info.id,
+    enabled: true,
+  };
+}
+
+/**
+ * 按 commandKey 反查当前命令对象：la:<id> 从分类里找，cmd:<id> 从 Obsidian 全库找。
+ * 找不到返回 null（命令被删/插件被禁用时 Recent/Pin 自动跳过，不会残留）。
+ */
+export function resolveCommand(
+  key: string,
+  app: App,
+  settings: LineActionsSettings,
+): CustomCommand | null {
+  if (key.startsWith("la:")) {
+    const id = key.slice(3);
+    for (const cat of settings.categories) {
+      const found = cat.commands.find((cmd) => cmd.id === id);
+      if (found) return found;
+    }
+    return null;
+  }
+  if (key.startsWith("cmd:")) {
+    const id = key.slice(4);
+    const info = listObsidianCommands(app).find((c) => c.id === id);
+    return info ? wrapObsidianCommand(info) : null;
+  }
+  return null;
 }

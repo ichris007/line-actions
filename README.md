@@ -56,7 +56,7 @@ The selection toolbar gives quick access to text formatting and can also expose 
 
 Double-click behavior is configurable: double-clicking text keeps the normal selection-toolbar behavior, while double-clicking an empty spot (empty line, line end, indentation) opens the line toolbar for that line — including inside code blocks, tables, and embeds. Turn this behavior off in settings if you prefer.
 
-When selecting with **Shift + arrow keys**, the selection panel opens after you finish the selection.
+When selecting with **Shift + arrow keys**, the selection panel can open after you release the arrow key. This is **off by default** and can be enabled in settings.
 
 ## 3 What you can do?
 
@@ -86,6 +86,16 @@ The **Insert Markdown link** action opens a small input. If text is selected, it
 The **Insert** category groups cursor-level insertions first (date, time, wikilink, embed, Markdown link, tag, image/attachment, task, footnote), followed by whole-line or block insertions (code block, callout, horizontal rule, table, math block), separated by a divider.
 
 Callout actions open a picker of Obsidian's supported callout types.
+
+### 3.3 Slash command menu
+
+Type `/` at the start of a line to open the Slash command menu. It uses the same command library as the two toolbars: it gathers the enabled commands from your categories plus all Obsidian commands.
+
+- Arrow keys navigate, **Enter** executes, and **Esc** or space closes. It triggers only at line start by default; you can also allow it after a space in settings.
+- Successfully executed commands are remembered under **Recent** at the top of the menu. Pin frequently used commands with the pin icon to group them under **Pinned**; reorder pinned commands and choose whether they appear above or below Recent in settings.
+- Cross-category fuzzy search matches command titles, command IDs, and category names, with an optional category label on each row.
+- Commands with an Obsidian hotkey show it at the right of the row.
+- If Obsidian's core "Slash commands" is enabled and opens a second menu alongside this one, a hint in settings explains how to turn the core one off.
 
 ## 4 Block editing
 
@@ -142,8 +152,9 @@ The selection toolbar does not have to be limited to formatting buttons. Enable 
 1. Open a note in **Live Preview**.
 2. Hover a line and click its marker to open the line-start toolbar; pick a category, then a command.
 3. Select text to open the selection toolbar; click a wrap format directly or use **More** for any configured command.
-4. Try **double-clicking an empty spot** to open the line toolbar for that line.
-5. Open **Settings → Line Actions** to tailor categories, commands, and interaction behavior.
+4. Type `/` at the start of a line to open the Slash command menu, search, and press Enter.
+5. Try **double-clicking an empty spot** to open the line toolbar for that line.
+6. Open **Settings → Line Actions** to tailor categories, commands, and interaction behavior.
 
 These commands are also available in the command palette (bind hotkeys if you like): **Open plugin settings**, **Open toolbar at cursor**, and **Open formatting panel for selected text**.
 
@@ -168,7 +179,7 @@ These commands are also available in the command palette (bind hotkeys if you li
 
 | Settings tab | Main options |
 | --- | --- |
-| **General** | Language, toolbar position and spacing, layout, menu trigger modes, command display, hover delay, selection panel enablement and trigger, double-click behavior, and selection toolbar command limit. |
+| **General** | Language, toolbar position and spacing, layout, menu trigger modes, command display, hover delay, selection panel enablement and trigger, Shift + Arrow selection toggle, double-click behavior, selection toolbar command limit, and Slash menu options (trigger position, fuzzy search, category display, recent and pinned commands). |
 | **Commands** | Categories, commands, command types, icons, ordering, dividers, enabled state, and selection-toolbar visibility. Restore default order, and drag by the grip to reorder. |
 | **About** | Plugin information, version, GitHub link, and author information. |
 

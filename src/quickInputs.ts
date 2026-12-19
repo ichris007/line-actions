@@ -80,6 +80,7 @@ function showPopup(
   view: EditorView,
   pos: number,
   build: (popup: HTMLElement) => void,
+  onKey?: (event: KeyboardEvent) => boolean,
 ): HTMLElement {
   closePopup();
   const popup = createEl("div");
@@ -99,24 +100,35 @@ function showPopup(
   document.addEventListener("pointerdown", outsideHandler, true);
 
   keyHandler = (event) => {
-    if (event.key !== "Escape") return;
-    event.preventDefault();
-    event.stopPropagation();
-    closePopup();
-    restoreCursor(view, pos);
+    // 输入法组合过程中不拦截（Esc 先交给输入法）
+    if (event.isComposing) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      closePopup();
+      restoreCursor(view, pos);
+      return;
+    }
+    // 浮层自定义按键：返回 true 表示已处理，吞掉事件避免编辑器/全局快捷键响应
+    if (onKey?.(event)) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
   };
   document.addEventListener("keydown", keyHandler, true);
   return popup;
 }
 
-/** 把光标所在行变成指定类型的 callout，并在末尾补一个空引用行方便接着写正文 */
+/** 把光标所在行变成指定类型的 callout，并在其下留一个空引用行供直接输入正文 */
 function insertCallout(view: EditorView, pos: number, type: string): void {
   const line = view.state.doc.lineAt(Math.max(0, Math.min(pos, view.state.doc.length)));
   const indent = line.text.match(/^\s*/)?.[0] ?? "";
   const content = line.text.slice(indent.length);
   const head = `> [!${type}]${content ? " " + content : ""}`;
-  const insert = `${indent}${head}\n${indent}>\n${indent}>`;
-  const anchor = line.from + indent.length + `> [!${type}] `.length + content.length;
+  // 结构：标题行 + 一个空引用行 `>`
+  const insert = `${indent}${head}\n${indent}>`;
+  // 光标落在空引用行 `>` 之后（引用块内），插入后可直接输入正文
+  const anchor = line.from + insert.length;
   view.dispatch({
     changes: { from: line.from, to: line.to, insert },
     selection: { anchor },
@@ -148,36 +160,104 @@ function convertRangeToCallout(view: EditorView, from: number, to: number, type:
 
 /**
  * 展开 callout 类型列表：
- * - 只传 from（插入命令）→ 点类型后在光标行插入新 callout
- * - 传 from/to（多行块转换命令）→ 点类型后把所选内容整块转成该类型
+ * - 只传 from（插入命令）→ 选类型后在光标行插入新 callout
+ * - 传 from/to（多行块转换命令）→ 选类型后把所选内容整块转成该类型
+ * 支持纯键盘：↑↓←→ 移动高亮（首尾循环）、Enter 确认、Esc 取消。
  */
 export function openCalloutPicker(view: EditorView, from: number, to?: number): void {
   const pos = Math.max(0, Math.min(from, view.state.doc.length));
   const start = pos;
   const end = to === undefined ? pos : Math.max(pos, Math.min(to, view.state.doc.length));
   const convert = end > start;
-  showPopup(view, pos, (popup) => {
-    popup.createDiv({ cls: "line-actions-popover-title", text: t("popoverCalloutTitle") });
-    const list = popup.createDiv({ cls: "line-actions-popover-list" });
-    for (const type of CALLOUT_TYPES) {
-      const row = list.createDiv({ cls: "line-actions-popover-item" });
-      setIcon(row.createSpan({ cls: "line-actions-popover-icon" }), type.icon);
-      row.createSpan({
-        cls: "line-actions-popover-label",
-        text: t("calloutTypeLabel", type.id),
-      });
-      // 阻止 mousedown 把焦点抢回编辑器，保证点击落在本浮层上
-      row.addEventListener("mousedown", (event) => event.preventDefault());
-      row.addEventListener("click", (event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        if (convert) convertRangeToCallout(view, start, end, type.id);
-        else insertCallout(view, pos, type.id);
-        closePopup();
-        view.focus();
-      });
+
+  const rows: HTMLElement[] = [];
+  let active = 0;
+
+  const pick = (type: string): void => {
+    if (convert) convertRangeToCallout(view, start, end, type);
+    else insertCallout(view, pos, type);
+    closePopup();
+    view.focus();
+  };
+
+  const setActive = (index: number): void => {
+    if (rows.length === 0) return;
+    const next = ((index % rows.length) + rows.length) % rows.length;
+    const prev = rows[active];
+    if (prev) {
+      prev.classList.remove("is-active");
+      prev.setAttribute("aria-selected", "false");
     }
-  });
+    active = next;
+    const row = rows[active];
+    if (!row) return;
+    row.classList.add("is-active");
+    row.setAttribute("aria-selected", "true");
+    if (row.isConnected) row.scrollIntoView({ block: "nearest" });
+  };
+
+  showPopup(
+    view,
+    pos,
+    (popup) => {
+      popup.createDiv({ cls: "line-actions-popover-title", text: t("popoverCalloutTitle") });
+      const list = popup.createDiv({
+        cls: "line-actions-popover-list",
+        attr: { role: "listbox" },
+      });
+      CALLOUT_TYPES.forEach((type, index) => {
+        const row = list.createDiv({
+          cls: "line-actions-popover-item",
+          attr: { role: "option", "aria-selected": "false" },
+        });
+        setIcon(row.createSpan({ cls: "line-actions-popover-icon" }), type.icon);
+        row.createSpan({
+          cls: "line-actions-popover-label",
+          text: t("calloutTypeLabel", type.id),
+        });
+        // 阻止 mousedown 把焦点抢回编辑器，保证点击落在本浮层上
+        row.addEventListener("mousedown", (event) => event.preventDefault());
+        row.addEventListener("mouseenter", () => setActive(index));
+        row.addEventListener("click", (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          pick(type.id);
+        });
+        rows.push(row);
+      });
+      popup.createDiv({ cls: "line-actions-popover-hint is-nav", text: t("popoverNavHint") });
+      setActive(0);
+    },
+    (event) => {
+      // 带修饰键的组合（⌘/Ctrl/Alt）不拦截，留给系统与 Obsidian 快捷键
+      if (event.metaKey || event.ctrlKey || event.altKey) return false;
+      switch (event.key) {
+        case "ArrowDown":
+        case "ArrowRight":
+          setActive(active + 1);
+          return true;
+        case "ArrowUp":
+        case "ArrowLeft":
+          setActive(active - 1);
+          return true;
+        case "Home":
+          setActive(0);
+          return true;
+        case "End":
+          setActive(rows.length - 1);
+          return true;
+        case "Enter": {
+          // 长按 Enter 产生的重复事件直接吞掉，避免打开瞬间就确认
+          if (event.repeat) return true;
+          const type = CALLOUT_TYPES[active];
+          if (type) pick(type.id);
+          return true;
+        }
+        default:
+          return false;
+      }
+    },
+  );
 }
 
 type UrlCheck = { ok: true } | { ok: false; message: string };

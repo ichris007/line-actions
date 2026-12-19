@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.7.0
+
+A feature release: a Slash command menu that reuses the same unified command library as the existing toolbars.
+
+- **Slash menu.** Type `/` at the start of a line to open a searchable command menu. Arrow keys navigate, Enter executes, Esc / space dismisses. By default it triggers only at line start; turn off "Trigger only at line start" to also trigger after a space. If Obsidian's core Slash commands show a second menu, the setting includes a hint to disable the core one.
+- **One command library, three entry points.** The Slash menu adds no separate command list: it aggregates the enabled commands from your categories plus all Obsidian commands, and executes everything through the same dispatcher used by the line toolbar and the selection panel. Future command types need to be implemented once.
+- **Recent commands.** Successfully executed commands are remembered (by stable command id, so renaming keeps history valid) and shown at the top of the Slash menu. Duplicate executions move the command to the front instead of adding a duplicate. Configurable on/off and keep count (5 / 8 / 10 / 20).
+- **Pinned commands.** Pin favorites from the Slash menu itself (pin icon) or manage them in Settings with drag-and-drop ordering. Pinned commands show above or below Recent per your choice. Recent and Pin are stored as id lists, not as extra categories.
+- **Cross-category fuzzy search.** Search matches command titles, command ids, and category names with subsequence fuzzy matching (toggleable). An option shows each command's category in the menu.
+- **Hotkeys in the menu.** Commands that have an Obsidian hotkey (custom or default) show it on the right of the row, formatted the same way as the Hotkeys settings tab.
+- **Compact rows.** Tighter row padding lets more commands fit in the same menu height.
+- **Keyboard-friendly callout picker.** The callout type panel (insert or convert) works without a mouse: ↑↓←→ move the highlight (wrapping), Enter confirms, Esc cancels, and a footer hint shows the keys.
+- **Shift + Arrow selection toolbar (off by default).** A new setting controls whether releasing Shift + Arrow keys after a keyboard selection opens the selection toolbar (following the trigger mode). Default off; mouse selection is unaffected.
+- **Cursor stays after the new mark.** Line-prefix commands (headings, lists, quote, inline code, plain text) now map the cursor through the rewrite, so on an empty or prefixed line the cursor lands after `## ` instead of before it. Inserting a callout (or converting lines to one) leaves the cursor after the following `>` quote marker so you can type the body right away.
+- **Localized Slash menu.** Built-in command names, category labels, and the footer key hints in the Slash menu now follow the plugin language instead of staying in Chinese in the English UI.
+- New settings schema version 21; existing configurations are upgraded in place with all new options at sensible defaults.
+
 ## 0.6.1
 
 A compatibility patch for the Minimal theme:

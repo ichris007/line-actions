@@ -89,6 +89,10 @@ body .cm-gutters-before:has(> .line-actions-gutter) > .cm-gutter.cm-lineNumbers 
   border-radius: 5px;
   box-shadow: 0 1px 4px var(--background-modifier-box-shadow, rgba(0, 0, 0, 0.2));
   line-height: 0;
+  /* 视觉左移，避开行首的 Markdown 标记（引用 / 标注块的 `>`、标题的 `#` 等）。
+     transform 不影响 JS 定位计算，且命中区域随之一起移动，可安全微调；
+     主题片段可覆盖变量：正值右移、负值左移，0 恢复贴齐。 */
+  transform: translateX(var(--line-actions-badge-shift-x, -6px));
 }
 
 /* 只在支持 color-mix 的客户端上启用半透明，避免同一规则内重复声明 background-color */
@@ -1360,7 +1364,8 @@ body .cm-gutters-before:has(> .line-actions-gutter) > .cm-gutter.cm-lineNumbers 
 }
 
 .line-actions-popover-item:hover,
-.line-actions-popover-item:focus-visible {
+.line-actions-popover-item:focus-visible,
+.line-actions-popover-item.is-active {
   background-color: var(--background-modifier-hover);
   outline: none;
 }
@@ -1427,6 +1432,12 @@ body .cm-gutters-before:has(> .line-actions-gutter) > .cm-gutter.cm-lineNumbers 
   display: none;
 }
 
+.line-actions-popover-hint.is-nav {
+  margin-top: 6px;
+  padding: 0 2px;
+  text-align: center;
+}
+
 .line-actions-popover-error {
   display: none;
   margin-top: 4px;
@@ -1469,4 +1480,220 @@ body .cm-gutters-before:has(> .line-actions-gutter) > .cm-gutter.cm-lineNumbers 
 
 .line-actions-popover-btn.is-primary:hover {
   background: var(--interactive-accent-hover, var(--interactive-accent));
+}
+
+/* ===== Slash 命令菜单（fixed 浮层，挂在 body） ===== */
+.line-actions-slash-menu {
+  position: fixed;
+  z-index: var(--layer-popover, 1000);
+  width: min(360px, calc(100vw - 16px));
+  max-height: min(420px, calc(100vh - 32px));
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  box-shadow: 0 6px 20px var(--background-modifier-box-shadow, rgba(0, 0, 0, 0.25));
+  font-family: var(--font-ui);
+  overflow: hidden;
+}
+
+.line-actions-slash-hint {
+  padding: 6px 8px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.line-actions-slash-list {
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.line-actions-slash-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 4px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  line-height: 1.35;
+}
+
+.line-actions-slash-item:hover,
+.line-actions-slash-item.is-selected {
+  background: var(--background-modifier-hover);
+}
+
+.line-actions-slash-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  color: var(--text-muted);
+}
+
+.line-actions-slash-icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.line-actions-slash-title {
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.line-actions-slash-cat {
+  flex: 0 0 auto;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  opacity: 0.8;
+}
+
+/* 命令当前的快捷键（kbd 风格小标签） */
+.line-actions-slash-hotkey {
+  flex: 0 0 auto;
+  padding: 1px 5px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 3px;
+  background: var(--background-secondary);
+  color: var(--text-muted);
+  font-family: var(--font-monospace, monospace);
+  font-size: var(--font-ui-smaller);
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.line-actions-slash-pin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  color: var(--text-muted);
+  cursor: pointer;
+  border-radius: 3px;
+}
+
+.line-actions-slash-pin:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+/* 已固定状态：用强调色区分，点击后立即生效，给出可见反馈 */
+.line-actions-slash-pin.is-pinned {
+  color: var(--interactive-accent);
+}
+
+.line-actions-slash-pin.is-pinned:hover {
+  color: var(--interactive-accent-hover);
+}
+
+.line-actions-slash-pin svg {
+  width: 14px;
+  height: 14px;
+}
+
+.line-actions-slash-empty {
+  padding: 12px 8px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+/* 设置面板：固定命令列表 / 提示 */
+.la-pin-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.la-pin-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 4px;
+  background: var(--background-secondary);
+}
+
+.la-pin-item-title {
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.la-pin-item-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+  color: var(--text-muted);
+}
+
+.la-pin-item-remove svg {
+  width: 14px;
+  height: 14px;
+}
+
+.la-pin-empty {
+  padding: 6px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.la-settings-hint {
+  margin-top: 8px;
+  padding: 8px 10px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  line-height: 1.5;
+  background: var(--background-secondary);
+  border-radius: 4px;
+}
+
+.line-actions-slash-group {
+  flex: 0 0 auto;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: var(--background-secondary);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+/* EditorSuggest 适配：Obsidian 选中项的高亮类加在外层 el 上，同步到内部行 */
+.la-slash-suggestion-container .suggestion-item.is-active .line-actions-slash-item,
+.la-slash-suggestion-container .suggestion-item.is-selected .line-actions-slash-item,
+.suggestion-item.is-active > .line-actions-slash-item,
+.suggestion-item.is-selected > .line-actions-slash-item {
+  background: var(--background-modifier-hover);
+}
+
+/* EditorSuggest 容器：保持默认高度（不占屏幕），只去掉外层 suggestion-item 的内边距叠加，让行更紧凑 */
+.suggestion-container.la-slash-suggestion-container {
+  max-width: min(420px, 90vw) !important;
+}
+.la-slash-suggestion-container .suggestion-item {
+  padding: 1px 2px !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  background: transparent !important;
 }

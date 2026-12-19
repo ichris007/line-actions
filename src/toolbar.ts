@@ -2,7 +2,7 @@ import type { EditorView } from "@codemirror/view";
 import { Notice, setIcon } from "obsidian";
 import { renderCommandIcon } from "./icon";
 import type LineActionsPlugin from "./main";
-import { executeCommand } from "./actions";
+import { runCommand } from "./actions";
 import { t, resolveCommandTitle, resolveCategoryLabel } from "./i18n";
 import type { CommandCategory, CustomCommand, ToolbarPosition } from "./settings";
 import { buildCategoryRows, DEFAULT_TOOLBAR_GAP } from "./settings";
@@ -179,7 +179,7 @@ export function openToolbar(
     button.addEventListener("click", (clickEvent) => {
       clickEvent.preventDefault();
       clickEvent.stopPropagation();
-      executeCommand(plugin.app, view, from, action);
+      runCommand(plugin.app, view, from, action, plugin);
       closeToolbar();
       view.focus();
     });
