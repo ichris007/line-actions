@@ -89,10 +89,10 @@ body .cm-gutters-before:has(> .line-actions-gutter) > .cm-gutter.cm-lineNumbers 
   border-radius: 5px;
   box-shadow: 0 1px 4px var(--background-modifier-box-shadow, rgba(0, 0, 0, 0.2));
   line-height: 0;
-  /* 视觉左移，避开行首的 Markdown 标记（引用 / 标注块的 `>`、标题的 `#` 等）。
+  /* 视觉左移，避开行首的 Markdown 标记（引用 / 标注块的 `>`、标题的 `#`）与标题折叠图标。
      transform 不影响 JS 定位计算，且命中区域随之一起移动，可安全微调；
      主题片段可覆盖变量：正值右移、负值左移，0 恢复贴齐。 */
-  transform: translateX(var(--line-actions-badge-shift-x, -6px));
+  transform: translateX(var(--line-actions-badge-shift-x, -9px));
 }
 
 /* 只在支持 color-mix 的客户端上启用半透明，避免同一规则内重复声明 background-color */
