@@ -6,6 +6,7 @@ import { runCommand } from "./actions";
 import { t, resolveCommandTitle, resolveCategoryLabel } from "./i18n";
 import type { CommandCategory, CustomCommand, ToolbarPosition } from "./settings";
 import { buildCategoryRows, DEFAULT_TOOLBAR_GAP } from "./settings";
+import { appendToBody, viewEnv } from "./domEnv";
 
 let activeToolbar: HTMLElement | null = null;
 let activeCleanup: (() => void) | null = null;
@@ -85,9 +86,10 @@ function placeToolbar(
   const margin = 6;
   const horizontalGap = 6;
   const rect = toolbar.getBoundingClientRect();
+  const { win } = viewEnv(view);
   // 横向：右侧放不下就翻到左侧
   let x = event.clientX + horizontalGap;
-  if (x + rect.width > window.innerWidth - margin) {
+  if (x + rect.width > win.innerWidth - margin) {
     x = event.clientX - rect.width - horizontalGap;
   }
   if (x < margin) x = margin;
@@ -100,13 +102,13 @@ function placeToolbar(
     if (y < margin) y = anchor.bottom + verticalGap;
   } else {
     y = anchor.bottom + verticalGap;
-    if (y + rect.height > window.innerHeight - margin) {
+    if (y + rect.height > win.innerHeight - margin) {
       y = anchor.top - rect.height - verticalGap;
     }
   }
   if (y < margin) y = margin;
-  if (y + rect.height > window.innerHeight - margin) {
-    y = window.innerHeight - rect.height - margin;
+  if (y + rect.height > win.innerHeight - margin) {
+    y = win.innerHeight - rect.height - margin;
   }
   toolbar.style.left = `${x}px`;
   toolbar.style.top = `${y}px`;
@@ -120,6 +122,7 @@ export function openToolbar(
   hoverMode = false,
 ): void {
   closeToolbar();
+  const { doc, win } = viewEnv(view);
   if (hoverMode) hoverLineFrom = from;
 
   const groups: { category: CommandCategory; actions: CustomCommand[] }[] = [];
@@ -153,7 +156,7 @@ export function openToolbar(
       returnExpandTimer = null;
     }
     if (returnMoveHandler) {
-      document.removeEventListener("mousemove", returnMoveHandler, true);
+      doc.removeEventListener("mousemove", returnMoveHandler, true);
       returnMoveHandler = null;
     }
   };
@@ -328,7 +331,7 @@ export function openToolbar(
       // 主动展开鼠标下方的分类，免去"移开再移回"；但若下方正是刚退出的那一组则不展开，
       // 避免"点返回又立刻弹回"的误操作。
       if (plugin.settings.submenuMode === "hover") {
-        const under = document.elementFromPoint(x, y) as HTMLElement | null;
+        const under = doc.elementFromPoint(x, y) as HTMLElement | null;
         const category = under?.closest?.(
           ".line-actions-toolbar-category",
         ) as HTMLButtonElement | null;
@@ -341,7 +344,7 @@ export function openToolbar(
           const dwellMs = 550;
           const targetIndex = idx;
           returnMoveHandler = (moveEvent: MouseEvent): void => {
-            const underNow = document.elementFromPoint(
+            const underNow = doc.elementFromPoint(
               moveEvent.clientX,
               moveEvent.clientY,
             ) as HTMLElement | null;
@@ -353,11 +356,11 @@ export function openToolbar(
             // 让正常的 hover / 点击逻辑接管
             if (nowIdx !== targetIndex) cancelReturnExpand();
           };
-          document.addEventListener("mousemove", returnMoveHandler, true);
+          doc.addEventListener("mousemove", returnMoveHandler, true);
           returnExpandTimer = window.setTimeout(() => {
             cancelReturnExpand();
             // 到期时再次确认鼠标仍停在目标分类上，避免期间已移走却误展开
-            const underNow = document.elementFromPoint(x, y) as HTMLElement | null;
+            const underNow = doc.elementFromPoint(x, y) as HTMLElement | null;
             const catNow = underNow?.closest?.(
               ".line-actions-toolbar-category",
             ) as HTMLButtonElement | null;
@@ -469,7 +472,7 @@ export function openToolbar(
     initialRender = false;
   };
 
-  document.body.appendChild(toolbar);
+  appendToBody(doc, toolbar);
   activeToolbar = toolbar;
   if (plugin.settings.toolbarLayout === "double") renderTwoRow();
   else renderRoot();
@@ -485,9 +488,9 @@ export function openToolbar(
       return;
     }
     if (keyEvent.key === "ArrowRight" || keyEvent.key === "ArrowLeft") {
-      if (!toolbar.contains(document.activeElement)) return;
+      if (!toolbar.contains(doc.activeElement)) return;
       keyEvent.preventDefault();
-      const current = buttons.indexOf(document.activeElement as HTMLButtonElement);
+      const current = buttons.indexOf(doc.activeElement as HTMLButtonElement);
       const step = keyEvent.key === "ArrowRight" ? 1 : -1;
       const next = (current + step + buttons.length) % buttons.length;
       buttons[next]?.focus();
@@ -510,9 +513,9 @@ export function openToolbar(
 
   // 延迟绑定，避免本次事件触发时立刻把浮层关掉
   window.setTimeout(() => {
-    document.addEventListener("mousedown", onDocMouseDown, true);
-    document.addEventListener("keydown", onKeyDown, true);
-    window.addEventListener("resize", onResize);
+    doc.addEventListener("mousedown", onDocMouseDown, true);
+    doc.addEventListener("keydown", onKeyDown, true);
+    win.addEventListener("resize", onResize);
     view.scrollDOM.addEventListener("scroll", onScroll, true);
     if (hoverMode) {
       toolbar.addEventListener("mouseenter", onToolbarEnter);
@@ -523,9 +526,9 @@ export function openToolbar(
   }, 0);
 
   activeCleanup = () => {
-    document.removeEventListener("mousedown", onDocMouseDown, true);
-    document.removeEventListener("keydown", onKeyDown, true);
-    window.removeEventListener("resize", onResize);
+    doc.removeEventListener("mousedown", onDocMouseDown, true);
+    doc.removeEventListener("keydown", onKeyDown, true);
+    win.removeEventListener("resize", onResize);
     view.scrollDOM.removeEventListener("scroll", onScroll, true);
     toolbar.removeEventListener("mouseenter", onToolbarEnter);
     toolbar.removeEventListener("mouseleave", onToolbarLeave);

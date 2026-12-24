@@ -1,5 +1,6 @@
 import { EditorView, GutterMarker, gutter, ViewPlugin, type ViewUpdate } from "@codemirror/view";
 import type LineActionsPlugin from "./main";
+import { appendToBody } from "./domEnv";
 import { t, resolveCommandTitle } from "./i18n";
 import { isHoverToolbarOpenFor, openToolbar } from "./toolbar";
 import { closeSelectionPanel } from "./selection";
@@ -73,15 +74,19 @@ function markerSpecFor(text: string): MarkerSpec {
  * 因此必须逐层解析 DOM 才能拿到 widget 的可视矩形。
  */
 export function topWidgetAt(content: Element, node: EventTarget | null): HTMLElement | null {
-  if (!(node instanceof Element) || node === content || !content.contains(node)) return null;
-  if (node.closest(".cm-line")) return null;
-  let element: HTMLElement | null = node as HTMLElement;
-  while (element && element.parentElement !== content) element = element.parentElement;
-  return element && element.parentElement === content ? element : null;
+  // 跨 popout 窗口时 instanceof Element 失效，用 nodeType 鸭子类型判断
+  if (!node || !("nodeType" in node) || node.nodeType !== 1) return null;
+  const element = node as Element;
+  if (element === content || !content.contains(element)) return null;
+  if (element.closest(".cm-line")) return null;
+  let current: HTMLElement | null = element as HTMLElement;
+  while (current && current.parentElement !== content) current = current.parentElement;
+  return current && current.parentElement === content ? current : null;
 }
 
 /** 行首标记浮层（全局单例，与 toolbar 的浮层模式一致） */
 let badgeEl: HTMLElement | null = null;
+let badgeDoc: Document | null = null;
 let badgeView: EditorView | null = null;
 let badgeFrom: number | null = null;
 /** 当前所锚定行的正文实际起始 x，用于浮层与正文之间的"走廊"判定 */
@@ -126,9 +131,12 @@ export function disposeBadge(): void {
   hideBadge();
   badgeEl?.remove();
   badgeEl = null;
+  badgeDoc = null;
 }
 
-function ensureBadge(plugin: LineActionsPlugin): HTMLElement {
+function ensureBadge(plugin: LineActionsPlugin, doc: Document): HTMLElement {
+  // 旧徽标若挂在设置窗口等其它文档，或已随窗口关闭脱离文档，必须重建，不能复用
+  if (badgeEl && (badgeDoc !== doc || !badgeEl.isConnected)) disposeBadge();
   if (badgeEl) return badgeEl;
 
   const badge = createEl("div");
@@ -167,8 +175,9 @@ function ensureBadge(plugin: LineActionsPlugin): HTMLElement {
     openToolbar(plugin, badgeView, badgeFrom, event, true);
   });
 
-  activeDocument.body.appendChild(badge);
+  appendToBody(doc, badge);
   badgeEl = badge;
+  badgeDoc = doc;
   return badge;
 }
 
@@ -179,8 +188,8 @@ function ensureBadge(plugin: LineActionsPlugin): HTMLElement {
  */
 function gutterRightEdge(view: EditorView): number | null {
   const gutters = view.dom.querySelector(".cm-gutters");
-  if (!(gutters instanceof HTMLElement)) return null;
-  const rect = gutters.getBoundingClientRect();
+  if (!gutters || gutters.nodeType !== 1) return null;
+  const rect = (gutters as HTMLElement).getBoundingClientRect();
   if (rect.width === 0 || rect.height === 0) return null;
   return rect.right;
 }
@@ -193,7 +202,7 @@ function showBadge(
   top: number,
   height: number,
 ): void {
-  const badge = ensureBadge(plugin);
+  const badge = ensureBadge(plugin, view.dom.ownerDocument);
   const button = badge.firstElementChild as HTMLElement | null;
   if (button === null) return;
 
@@ -240,13 +249,16 @@ function showBadge(
 export function createLineActionsExtension(plugin: LineActionsPlugin) {
   const badgeViewPlugin = ViewPlugin.fromClass(
     class {
+      readonly doc: Document;
+
       constructor(readonly view: EditorView) {
-        activeDocument.addEventListener("pointermove", this.onPointerMove);
+        this.doc = view.dom.ownerDocument;
+        this.doc.addEventListener("pointermove", this.onPointerMove);
         this.view.scrollDOM.addEventListener("scroll", this.onScroll, { passive: true });
       }
 
       destroy(): void {
-        activeDocument.removeEventListener("pointermove", this.onPointerMove);
+        this.doc.removeEventListener("pointermove", this.onPointerMove);
         this.view.scrollDOM.removeEventListener("scroll", this.onScroll);
         if (badgeView === this.view) hideBadge();
       }

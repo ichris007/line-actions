@@ -13,6 +13,7 @@ import {
 } from "./settings";
 import { closeToolbar, openToolbar } from "./toolbar";
 import { hideBadge, topWidgetAt } from "./gutter";
+import { appendToBody, viewEnv } from "./domEnv";
 
 /** 选区快照：面板弹出时锁定，避免点击浮层导致编辑器失焦、选区丢失 */
 interface SelectionSnapshot {
@@ -185,13 +186,14 @@ function placePanel(
   const rect = panel.getBoundingClientRect();
   const width = rect.width;
   const height = rect.height;
+  const win = panel.ownerDocument.defaultView ?? window;
 
   let x = anchorLeft;
-  if (x + width > window.innerWidth - margin) x = window.innerWidth - width - margin;
+  if (x + width > win.innerWidth - margin) x = win.innerWidth - width - margin;
   if (x < margin) x = margin;
 
   let y = anchorBottom + gap;
-  if (y + height > window.innerHeight - margin) {
+  if (y + height > win.innerHeight - margin) {
     y = anchorTop - height - gap;
   }
   if (y < margin) y = margin;
@@ -486,6 +488,7 @@ function showTriggerButton(
 ): void {
   const clampedTo = Math.min(to, view.state.doc.length);
   if (from < 0 || clampedTo <= from) return;
+  const { doc, win } = viewEnv(view);
   const coords =
     view.coordsAtPos(clampedTo) ?? view.coordsAtPos(from) ?? viewportFallback(view);
 
@@ -500,7 +503,7 @@ function showTriggerButton(
   button.title = t("selectionTriggerTip");
   // 用基础图标确保低版本也能渲染出图形，避免只剩一个空方框
   setIcon(button, "pencil");
-  button.style.left = `${Math.min(coords.right + 4, window.innerWidth - 34)}px`;
+  button.style.left = `${Math.min(coords.right + 4, win.innerWidth - 34)}px`;
   button.style.top = `${coords.bottom + 2}px`;
   button.addEventListener("mousedown", (e) => e.preventDefault());
   button.addEventListener("click", (e) => {
@@ -509,7 +512,7 @@ function showTriggerButton(
     closeSelectionPanel();
     openSelectionPanel(plugin, view, from, clampedTo);
   });
-  activeDocument.body.appendChild(button);
+  appendToBody(doc, button);
   activeTriggerButton = button;
 
   window.setTimeout(() => {
@@ -526,14 +529,14 @@ function showTriggerButton(
       closeSelectionPanel();
     };
     const onResize = (): void => closeSelectionPanel();
-    document.addEventListener("mousedown", onDocMouseDown, true);
-    document.addEventListener("keydown", onKeyDown, true);
-    window.addEventListener("resize", onResize);
+    doc.addEventListener("mousedown", onDocMouseDown, true);
+    doc.addEventListener("keydown", onKeyDown, true);
+    win.addEventListener("resize", onResize);
     view.scrollDOM.addEventListener("scroll", onScroll, true);
     triggerCleanup = () => {
-      document.removeEventListener("mousedown", onDocMouseDown, true);
-      document.removeEventListener("keydown", onKeyDown, true);
-      window.removeEventListener("resize", onResize);
+      doc.removeEventListener("mousedown", onDocMouseDown, true);
+      doc.removeEventListener("keydown", onKeyDown, true);
+      win.removeEventListener("resize", onResize);
       view.scrollDOM.removeEventListener("scroll", onScroll, true);
     };
   }, 0);
@@ -551,6 +554,7 @@ export function openSelectionPanel(
   to: number,
 ): void {
   if (!plugin.settings.selectionEnabled) return;
+  const { doc, win } = viewEnv(view);
   // 选区有效性检查
   const clampedTo = Math.min(to, view.state.doc.length);
   if (from < 0 || clampedTo <= from) {
@@ -582,7 +586,7 @@ export function openSelectionPanel(
   panel.className = "line-actions-selection-panel";
   panel.setAttribute("role", "toolbar");
   panel.setAttribute("aria-label", t("cardSelection"));
-  activeDocument.body.appendChild(panel);
+  appendToBody(doc, panel);
   activePanel = panel;
 
   renderRoot(plugin);
@@ -607,15 +611,15 @@ export function openSelectionPanel(
     };
     const onResize = (): void => closeSelectionPanel();
 
-    document.addEventListener("mousedown", onDocMouseDown, true);
-    document.addEventListener("keydown", onKeyDown, true);
-    window.addEventListener("resize", onResize);
+    doc.addEventListener("mousedown", onDocMouseDown, true);
+    doc.addEventListener("keydown", onKeyDown, true);
+    win.addEventListener("resize", onResize);
     view.scrollDOM.addEventListener("scroll", onScroll, true);
 
     activeCleanup = () => {
-      document.removeEventListener("mousedown", onDocMouseDown, true);
-      document.removeEventListener("keydown", onKeyDown, true);
-      window.removeEventListener("resize", onResize);
+      doc.removeEventListener("mousedown", onDocMouseDown, true);
+      doc.removeEventListener("keydown", onKeyDown, true);
+      win.removeEventListener("resize", onResize);
       view.scrollDOM.removeEventListener("scroll", onScroll, true);
     };
   }, 0);
@@ -641,6 +645,9 @@ export function createSelectionExtension(plugin: LineActionsPlugin) {
       /** 双击延迟计时器：等待浏览器原生选词完成；destroy 时清理 */
       private dblclickTimer: number | null = null;
 
+      /** 所属窗口：编辑器外松手监听必须与构造时的窗口一致，destroy 才能摘干净 */
+      private readonly win: Window;
+
       /** CM6 每次状态更新时记录拖拽中的选区（此刻选区尚未被失焦清空） */
       update(): void {
         if (!this.dragFromEditor) return;
@@ -659,7 +666,7 @@ export function createSelectionExtension(plugin: LineActionsPlugin) {
         if (!sel.empty) return { from: sel.from, to: sel.to };
         if (this.dragSelection) return this.dragSelection;
         try {
-          const domSel = activeDocument.getSelection();
+          const domSel = this.view.dom.ownerDocument.getSelection();
           if (domSel && domSel.rangeCount > 0 && !domSel.isCollapsed) {
             const range = domSel.getRangeAt(0);
             let from = -1;
@@ -772,13 +779,14 @@ export function createSelectionExtension(plugin: LineActionsPlugin) {
       };
 
       constructor(readonly view: EditorView) {
-        window.addEventListener("mousedown", this.onWindowMouseDown, true);
-        window.addEventListener("mouseup", this.onWindowMouseUp, true);
+        this.win = view.dom.ownerDocument.defaultView ?? window;
+        this.win.addEventListener("mousedown", this.onWindowMouseDown, true);
+        this.win.addEventListener("mouseup", this.onWindowMouseUp, true);
       }
 
       destroy(): void {
-        window.removeEventListener("mousedown", this.onWindowMouseDown, true);
-        window.removeEventListener("mouseup", this.onWindowMouseUp, true);
+        this.win.removeEventListener("mousedown", this.onWindowMouseDown, true);
+        this.win.removeEventListener("mouseup", this.onWindowMouseUp, true);
         if (this.dblclickTimer !== null) {
           window.clearTimeout(this.dblclickTimer);
           this.dblclickTimer = null;

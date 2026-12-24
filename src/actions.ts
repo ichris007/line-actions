@@ -205,7 +205,7 @@ function deleteLine(view: EditorView, from: number): void {
   view.dispatch({ changes: { from: start, to, insert: "" } });
 }
 
-async function writeClipboard(text: string): Promise<void> {
+async function writeClipboard(text: string, view: EditorView): Promise<void> {
   try {
     if (navigator.clipboard?.writeText) {
       await navigator.clipboard.writeText(text);
@@ -215,12 +215,13 @@ async function writeClipboard(text: string): Promise<void> {
     // Fall through to the textarea approach below.
   }
   try {
-    const area = activeDocument.body.createEl("textarea", {
-      cls: "line-actions-clipboard-helper",
-    });
+    const doc = view.dom.ownerDocument;
+    const area = doc.createElement("textarea");
+    area.classList.add("line-actions-clipboard-helper");
+    doc.body.appendChild(area);
     area.value = text;
     area.select();
-    activeDocument.execCommand("copy");
+    doc.execCommand("copy");
     area.remove();
   } catch (error) {
     new Notice(t("noticeCopyFail", String(error)));
@@ -229,7 +230,7 @@ async function writeClipboard(text: string): Promise<void> {
 
 function copyLine(view: EditorView, from: number, thenDelete: boolean): void {
   const text = view.state.doc.lineAt(from).text;
-  void writeClipboard(text).then(() => {
+  void writeClipboard(text, view).then(() => {
     if (thenDelete) deleteLine(view, from);
   });
 }

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.2
+
+A compatibility fix for Obsidian 1.13.4+ settings popout windows (verified on 1.16.2).
+
+- **Line-start badge and toolbars keep working when Settings opens in its own window.** Since Obsidian 1.13.4, Settings opens in a separate window by default, and `activeDocument` can keep pointing at that Settings window even after focus returns to the main window. In 1.16.2 this caused the line-start badge, toolbar, selection panel, link inputs, and clipboard fallback to fail in the main window, and closing Settings did not restore them — the plugin had to be disabled and re-enabled. Every floating UI element and global listener now binds to the editor's own window (`view.dom.ownerDocument` / `defaultView`), and badge singletons are rebuilt when their host document changes or disconnects. Opening, switching, or closing popout windows no longer breaks the plugin.
+
+No new settings and no settings schema change. No breaking changes.
+
 ## 0.8.1
 
 A small bug-fix release on top of 0.8.0.

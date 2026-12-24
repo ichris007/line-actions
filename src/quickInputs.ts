@@ -2,6 +2,7 @@ import type { EditorView } from "@codemirror/view";
 import { setIcon } from "obsidian";
 import { calloutLinesWithType } from "./blockText";
 import { t } from "./i18n";
+import { appendToBody, viewEnv } from "./domEnv";
 
 /**
  * 命令触发的轻量输入浮层：
@@ -36,20 +37,23 @@ const CALLOUT_TYPES: CalloutTypeDef[] = [
 ];
 
 let activePopup: HTMLElement | null = null;
+let popupDoc: Document | null = null;
 let outsideHandler: ((event: PointerEvent) => void) | null = null;
 let keyHandler: ((event: KeyboardEvent) => void) | null = null;
 
 function closePopup(): void {
-  if (outsideHandler) {
-    document.removeEventListener("pointerdown", outsideHandler, true);
+  const doc = popupDoc ?? activePopup?.ownerDocument ?? null;
+  if (outsideHandler && doc) {
+    doc.removeEventListener("pointerdown", outsideHandler, true);
     outsideHandler = null;
   }
-  if (keyHandler) {
-    document.removeEventListener("keydown", keyHandler, true);
+  if (keyHandler && doc) {
+    doc.removeEventListener("keydown", keyHandler, true);
     keyHandler = null;
   }
   activePopup?.remove();
   activePopup = null;
+  popupDoc = null;
 }
 
 /** ESC / 点击外部取消时，把光标放回打开浮层时的位置 */
@@ -70,10 +74,11 @@ function placePopup(popup: HTMLElement, view: EditorView, pos: number): void {
   // 用 Obsidian 的 setCssStyles 而非直接写 style.*，避免静态样式赋值告警
   popup.setCssStyles({ visibility: "hidden", left: "0px", top: "0px" });
   const box = popup.getBoundingClientRect();
-  const anchorX = coords?.left ?? window.innerWidth / 2;
-  const anchorY = coords?.bottom ?? window.innerHeight / 2;
-  const left = Math.max(4, Math.min(anchorX, window.innerWidth - box.width - 8));
-  const top = Math.max(4, Math.min(anchorY + 6, window.innerHeight - box.height - 8));
+  const { win } = viewEnv(view);
+  const anchorX = coords?.left ?? win.innerWidth / 2;
+  const anchorY = coords?.bottom ?? win.innerHeight / 2;
+  const left = Math.max(4, Math.min(anchorX, win.innerWidth - box.width - 8));
+  const top = Math.max(4, Math.min(anchorY + 6, win.innerHeight - box.height - 8));
   popup.setCssStyles({ left: `${left}px`, top: `${top}px`, visibility: "visible" });
 }
 
@@ -90,12 +95,14 @@ function showPopup(
     else restoreCursor(view, pos);
   };
   closePopup();
+  const { doc } = viewEnv(view);
   const popup = createEl("div");
   popup.className = "line-actions-popover";
   popup.setAttribute("role", "dialog");
   build(popup);
-  activeDocument.body.appendChild(popup);
+  appendToBody(doc, popup);
   activePopup = popup;
+  popupDoc = doc;
   placePopup(popup, view, pos);
 
   // 刚打开的极短时间内忽略外部点击：右键菜单关闭、焦点回收会产生残余
@@ -108,7 +115,7 @@ function showPopup(
     closePopup();
     cancel();
   };
-  document.addEventListener("pointerdown", outsideHandler, true);
+  doc.addEventListener("pointerdown", outsideHandler, true);
 
   keyHandler = (event) => {
     // 输入法组合过程中不拦截（Esc 先交给输入法）
@@ -126,7 +133,7 @@ function showPopup(
       event.stopPropagation();
     }
   };
-  document.addEventListener("keydown", keyHandler, true);
+  doc.addEventListener("keydown", keyHandler, true);
   return popup;
 }
 
